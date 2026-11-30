@@ -132,6 +132,6 @@ if ($missing.Count -gt 0) {
     throw "IREE layout at $DestRoot is incomplete. Missing: $($missing -join ', ')"
 }
 
-$buildCs = Join-Path $IreeThirdPartyDir "IREE.Build.cs"
+$buildCs = Join-Path $IreeThirdPartyDir "ScholaIREERuntime.Build.cs"
 (Get-Item $buildCs).LastWriteTime = Get-Date
 Write-Host "IREE $Platform third-party layout ready at $DestRoot"

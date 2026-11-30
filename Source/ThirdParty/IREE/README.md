@@ -11,7 +11,7 @@ Source/ThirdParty/IREE/
     lib/       # iree_runtime_unified.lib, iree_hal_local_elf_arch.lib, flatcc_runtime.lib, flatcc_parsing.lib
 ```
 
-`IREE.Build.cs` sets `SCHOLA_IREE_HAS_RUNTIME=1` when headers and libs are present. If they are missing, Schola still builds with `SCHOLA_IREE_HAS_RUNTIME=0` and `UIREEPolicy::Init` fails at runtime with a clear log until you populate this folder.
+`ScholaIREERuntime.Build.cs` (module `ScholaIREERuntime`; deliberately not named `IREE`, which collides with the engine's `NNERuntimeIREE` plugin module) sets `SCHOLA_IREE_HAS_RUNTIME=1` when headers and libs are present. If they are missing, Schola still builds with `SCHOLA_IREE_HAS_RUNTIME=0` and `UIREEPolicy::Init` fails at runtime with a clear log until you populate this folder.
 
 The runtime version must match the `iree-base-compiler` used by Python export (`save_model_as_iree`), otherwise `.vmfb` files may fail to load. Schola is currently tested against **IREE v3.14.0**.
 
@@ -92,6 +92,6 @@ To keep the folder small (about 6 MB instead of about 19 MB), the scripts:
 - run `Resources/Build/iree/prune_iree.py`, which keeps only the headers reachable from the `iree/...` includes in `Source/ScholaIREE`. If you start including other IREE headers, re-run the build script.
 
 > [!NOTE]
-> the build script touches `IREE.Build.cs` so UnrealBuildTool re-detects the runtime on the next build (UBT caches its makefile otherwise).
+> the build script touches `ScholaIREERuntime.Build.cs` so UnrealBuildTool re-detects the runtime on the next build (UBT caches its makefile otherwise).
 
 Then rebuild the editor. The UBT output should print `Schola IREE: linking prebuilt runtime from ...` instead of `runtime not found`.

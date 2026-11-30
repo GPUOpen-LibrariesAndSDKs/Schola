@@ -12,11 +12,11 @@ using System.Linq;
  * still compiles with a stub runtime (Init fails at runtime with a clear log).
  * Populate Win64 via Resources/Build/iree/build_iree_windows.ps1.
  */
-public class IREE : ModuleRules
+public class ScholaIREERuntime : ModuleRules
 {
     private const string RuntimeApiHeaderRelative = "iree/runtime/api.h";
 
-    public IREE(ReadOnlyTargetRules Target)
+    public ScholaIREERuntime(ReadOnlyTargetRules Target)
         : base(Target)
     {
         Type = ModuleType.External;

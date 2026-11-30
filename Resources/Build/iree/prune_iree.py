@@ -2,7 +2,7 @@
 """Prunes an IREE include tree down to the headers Schola actually needs.
 
 Roots are every ``iree/...`` header included by the ScholaIREE module sources (plus
-``iree/runtime/api.h``, which IREE.Build.cs uses to detect the runtime). The transitive
+``iree/runtime/api.h``, which ScholaIREERuntime.Build.cs uses to detect the runtime). The transitive
 closure of ``#include "iree/..."`` / ``#include <iree/...>`` is kept; everything else
 under the include directory is deleted. The closure is deliberately over-approximate
 (preprocessor conditionals are ignored), so it never removes a header a compile could need.

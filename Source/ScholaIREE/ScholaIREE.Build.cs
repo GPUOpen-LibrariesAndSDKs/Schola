@@ -22,7 +22,7 @@ public class ScholaIREE : ModuleRules
 			"Engine",
 			"Schola",
 			"ScholaInferenceUtils",
-			"IREE",
+			"ScholaIREERuntime",
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "JsonUtilities" });

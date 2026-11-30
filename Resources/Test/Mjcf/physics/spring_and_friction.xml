@@ -1,0 +1,21 @@
+<mujoco model="spring_and_friction">
+  <compiler angle="radian"/>
+  <worldbody>
+    <!-- A 2 kg weight on a vertical spring of 200 N/m that is relaxed 0.1 m up. It settles where the spring carries it. -->
+    <body name="weight" pos="0 0 1">
+      <joint name="spring" type="slide" axis="0 0 1" stiffness="200" springref="0.1" damping="10"/>
+      <geom type="box" size="0.05 0.05 0.05" mass="2"/>
+    </body>
+
+    <!-- Gravity turns each horizontal arm with about 2 N·m. Dry friction of 3 N·m holds the first one still, and 1 N·m
+         lets the second one fall. -->
+    <body name="held" pos="1 0 1">
+      <joint name="tight" type="hinge" axis="0 1 0" frictionloss="3"/>
+      <geom type="capsule" fromto="0 0 0 0.4 0 0" size="0.02" mass="1"/>
+    </body>
+    <body name="slipping" pos="2 0 1">
+      <joint name="loose" type="hinge" axis="0 1 0" frictionloss="1" damping="0.2"/>
+      <geom type="capsule" fromto="0 0 0 0.4 0 0" size="0.02" mass="1"/>
+    </body>
+  </worldbody>
+</mujoco>

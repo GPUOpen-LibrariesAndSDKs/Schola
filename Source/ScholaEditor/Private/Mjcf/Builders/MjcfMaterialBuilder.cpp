@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Advanced Micro Devices, Inc. All Rights Reserved.
 
-#include "Mjcf/MjcfMaterialBuilder.h"
+#include "Mjcf/Builders/MjcfMaterialBuilder.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/Texture2D.h"
 #include "LogScholaEditor.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Misc/Paths.h"
 #include "Mjcf/MjcfAssetUtils.h"
-#include "MjcfModel.h"
+#include "Model/MjcfModel.h"
 
 namespace
 {

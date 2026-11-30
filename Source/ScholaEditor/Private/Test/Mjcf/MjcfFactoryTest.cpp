@@ -3,6 +3,7 @@
 #include "AssetImportTask.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "AssetToolsModule.h"
+#include "Components/MjcfBodyComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Engine/Blueprint.h"
@@ -14,9 +15,8 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "MjcfBodyComponent.h"
-#include "MjcfConversion.h"
 #include "ObjectTools.h"
+#include "Physics/MjcfConversion.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Serialization/MemoryWriter.h"
 #include "StaticMeshCompiler.h"
@@ -301,9 +301,11 @@ bool FMjcfFactoryConvertsMeshesTest::RunTest(const FString& Parameters)
     <mesh name="box" file="box.obj"/>
     <mesh name="scaled" file="box.obj" scale="0.5 1 2"/>
     <mesh name="mirrored" file="box.obj" scale="-1 1 1"/>
+    <mesh name="referenced" file="box.obj" refpos="1 0 0" refquat="0.70710678 0 0 0.70710678"/>
     <mesh name="stl_box" file="box.stl"/>
     <mesh name="stl_scaled" file="box.stl" scale="0.5 1 2"/>
     <mesh name="stl_mirrored" file="box.stl" scale="-1 1 1"/>
+    <mesh name="stl_referenced" file="box.stl" refpos="1 0 0" refquat="0.70710678 0 0 0.70710678"/>
   </asset>
 </mujoco>)"));
 
@@ -313,9 +315,11 @@ bool FMjcfFactoryConvertsMeshesTest::RunTest(const FString& Parameters)
 		{ TEXT("box"), FBox(FVector(0, -200, 0), FVector(100, 0, 300)) },
 		{ TEXT("scaled"), FBox(FVector(0, -200, 0), FVector(50, 0, 600)) },
 		{ TEXT("mirrored"), FBox(FVector(-100, -200, 0), FVector(0, 0, 300)) },
+		{ TEXT("referenced"), FBox(FVector(0, -100, 0), FVector(200, 0, 300)) },
 		{ TEXT("stl_box"), FBox(FVector(0, -200, 0), FVector(100, 0, 300)) },
 		{ TEXT("stl_scaled"), FBox(FVector(0, -200, 0), FVector(50, 0, 600)) },
 		{ TEXT("stl_mirrored"), FBox(FVector(-100, -200, 0), FVector(0, 0, 300)) },
+		{ TEXT("stl_referenced"), FBox(FVector(0, -100, 0), FVector(200, 0, 300)) },
 	};
 
 	const TArray<UObject*> Imported = Import(ModelFile);
@@ -500,6 +504,66 @@ bool FMjcfFactoryBuildsBlueprintTest::RunTest(const FString& Parameters)
 		ToDelete.AddUnique(Object);
 	}
 	ObjectTools::ForceDeleteObjects(ToDelete, false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMjcfFactoryHidesCollisionStandInsTest, "Schola.Mjcf.Factory.HidesCollisionStandIns", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FMjcfFactoryHidesCollisionStandInsTest::RunTest(const FString& Parameters)
+{
+	using namespace MjcfFactoryTest;
+
+	// Laid out like robosuite's models: each part has a visual copy in group 1 that doesn't collide, and a collision copy in
+	// group 0, where nothing else is.
+	const FString ModelFile = WriteFixture(TEXT("standins.xml"), TEXT(R"(<mujoco model="standins">
+  <worldbody>
+    <geom name="floor" type="plane" size="0 0 0.05"/>
+    <geom name="marker" type="sphere" size="0.05" pos="0 0 -1" group="2" contype="0" conaffinity="0"/>
+    <body name="table" pos="0 0 0.8">
+      <geom name="table_collision" type="box" size="0.4 0.4 0.025" rgba="0.5 0.5 0 1"/>
+      <geom name="table_visual" type="box" size="0.4 0.4 0.025" group="1" contype="0" conaffinity="0"/>
+    </body>
+    <body name="link" pos="1 0 1">
+      <joint name="hinge"/>
+      <geom name="link_collision" type="sphere" size="0.1" rgba="0 0.5 0 1"/>
+      <geom name="link_visual" type="sphere" size="0.1" group="1" contype="0" conaffinity="0"/>
+      <body name="tip" pos="0 0 0.3">
+        <geom name="pad_collision" type="box" size="0.01 0.01 0.01" rgba="0 0 0.5 1"/>
+      </body>
+    </body>
+    <body name="ball" pos="2 0 1">
+      <freejoint/>
+      <geom name="ball_collision" type="sphere" size="0.1" rgba="0 0.5 0 1"/>
+    </body>
+  </worldbody>
+</mujoco>)"));
+
+	const TArray<UObject*> Imported = Import(ModelFile);
+	UBlueprint* Blueprint = Imported.IsEmpty() ? nullptr : Cast<UBlueprint>(Imported[0]);
+	if (!TestNotNull(TEXT("The first imported object is the Blueprint"), Blueprint))
+	{
+		ObjectTools::ForceDeleteObjects(Imported, false);
+		return false;
+	}
+
+	const USCS_Node* World = FindNode(*Blueprint, TEXT("WorldBody"));
+	const USCS_Node* Table = FindNode(*Blueprint, TEXT("table"));
+	const USCS_Node* Link = FindNode(*Blueprint, TEXT("link"));
+	const USCS_Node* Tip = FindNode(*Blueprint, TEXT("tip"));
+	const USCS_Node* Ball = FindNode(*Blueprint, TEXT("ball"));
+	if (TestNotNull(TEXT("WorldBody"), World) && TestNotNull(TEXT("table"), Table) && TestNotNull(TEXT("link"), Link) && TestNotNull(TEXT("tip"), Tip)
+		&& TestNotNull(TEXT("ball"), Ball))
+	{
+		TestEqual(TEXT("Geoms placed in the world are always drawn"), FString::Join(ChildNames(*World), TEXT(",")), FString(TEXT("floor,marker,table,link,ball")));
+		TestEqual(TEXT("A still body's collision copy isn't drawn"), FString::Join(ChildNames(*Table), TEXT(",")), FString(TEXT("table_visual")));
+		TestEqual(TEXT("A moving body's collision copy isn't drawn"), FString::Join(ChildNames(*Link), TEXT(",")), FString(TEXT("link_Joint,link_visual,tip")));
+		TestEqual(TEXT("Nor is that of a body welded to a part drawn by other geoms"), ChildNames(*Tip).Num(), 0);
+		TestEqual(TEXT("A part drawn by nothing else keeps its collision geom"), FString::Join(ChildNames(*Ball), TEXT(",")), FString(TEXT("ball_collision")));
+
+		const UMjcfBodyComponent* LinkBody = CastChecked<UMjcfBodyComponent>(Link->ComponentTemplate);
+		TestEqual(TEXT("Hidden geoms still collide"), LinkBody->CollisionShapes.SphereElems.Num() + LinkBody->CollisionShapes.BoxElems.Num(), 2);
+	}
+
+	ObjectTools::ForceDeleteObjects(Imported, false);
 	return true;
 }
 

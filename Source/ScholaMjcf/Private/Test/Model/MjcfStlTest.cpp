@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Advanced Micro Devices, Inc. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
-#include "MjcfStl.h"
+#include "Model/MjcfStl.h"
 #include "Serialization/MemoryWriter.h"
 
 #include <limits>

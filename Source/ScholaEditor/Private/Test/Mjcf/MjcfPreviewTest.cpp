@@ -12,7 +12,7 @@
 #include "ImageUtils.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
-#include "MjcfConversion.h"
+#include "Physics/MjcfConversion.h"
 #include "PreviewScene.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"

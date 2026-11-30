@@ -20,9 +20,11 @@ public class ScholaMjcf : ModuleRules
             "Core",
             "CoreUObject",
             "Engine",
+            "PhysicsCore",
         });
 
         PrivateDependencyModuleNames.AddRange(new string[] {
+            "Chaos",
             "XmlParser",
         });
     }

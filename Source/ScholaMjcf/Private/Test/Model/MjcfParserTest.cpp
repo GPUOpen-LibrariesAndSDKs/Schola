@@ -4,7 +4,7 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "MjcfParser.h"
+#include "Model/MjcfParser.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -89,7 +89,7 @@ bool FMjcfParserReadsMeshesTest::RunTest(const FString& Parameters)
 	const TOptional<FMjcfModel> Model = Parse(TEXT(R"(<mujoco model="robot">
   <asset>
     <mesh name="base" file="base.obj"/>
-    <mesh file="parts/link.stl" scale="1e-3  0.002 3E-3"/>
+    <mesh file="parts/link.stl" scale="1e-3  0.002 3E-3" refpos="1 2 3" refquat="0.70710678 0 0 0.70710678"/>
   </asset>
 </mujoco>)"), Diagnostics);
 	if (!TestTrue(TEXT("Parses: ") + Describe(Diagnostics), Model.IsSet()))
@@ -111,6 +111,8 @@ bool FMjcfParserReadsMeshesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("base element path"), Base->ElementPath, FString(TEXT("mujoco/asset[#0]/mesh[base]")));
 	TestEqual(TEXT("link file"), Link->File, ModelDir() / TEXT("parts/link.stl"));
 	TestEqual(TEXT("link scale"), Link->Scale, FVector(0.001, 0.002, 0.003));
+	TestEqual(TEXT("link reference position"), Link->ReferencePosition, FVector(1, 2, 3));
+	TestTrue(TEXT("link reference rotation"), Link->ReferenceRotation.Equals(FQuat(FVector::UpVector, UE_DOUBLE_PI / 2), 1e-6));
 	return true;
 }
 
@@ -538,7 +540,7 @@ bool FMjcfParserWarningsTest::RunTest(const FString& Parameters)
 	const TOptional<FMjcfModel> Model = Parse(TEXT(R"(<mujoco>
   <asset>
     <mesh name="inline" vertex="0 0 0 1 0 0 0 1 0"/>
-    <mesh name="shifted" file="s.obj" refpos="0 0 1"/>
+    <mesh name="shifted" file="s.obj" refpos="0 0 1" unsupported="1"/>
     <hfield name="terrain" nrow="2" ncol="2" size="1 1 1 1"/>
     <texture name="blank" type="2d"/>
     <material name="uses_blank" texture="blank"/>
@@ -569,7 +571,7 @@ bool FMjcfParserWarningsTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("Only the mesh with a file is kept"), Model->Meshes.Num(), 1);
 	TestTrue(TEXT("Mesh without a file is reported"), HasDiagnostic(Diagnostics, EMjcfSeverity::Warning, TEXT("without a file")));
-	TestTrue(TEXT("Ignored attribute is reported"), HasDiagnostic(Diagnostics, EMjcfSeverity::Warning, TEXT("refpos")));
+	TestTrue(TEXT("Ignored attribute is reported"), HasDiagnostic(Diagnostics, EMjcfSeverity::Warning, TEXT("unsupported")));
 	TestTrue(TEXT("Other assets are noted"), HasDiagnostic(Diagnostics, EMjcfSeverity::Info, TEXT("<hfield>")));
 	TestTrue(TEXT("Texture without a file or pattern is reported"), HasDiagnostic(Diagnostics, EMjcfSeverity::Warning, TEXT("need a file or a builtin")));
 	TestTrue(TEXT("Material using a skipped texture is reported"), HasDiagnostic(Diagnostics, EMjcfSeverity::Warning, TEXT("which was skipped; the material")));
@@ -597,7 +599,7 @@ bool FMjcfParserPhysicsTest::RunTest(const FString& Parameters)
 
 	TArray<FMjcfDiagnostic> Diagnostics;
 	const TOptional<FMjcfModel> Model = Parse(TEXT(R"(<mujoco>
-  <compiler angle="degree" inertiafromgeom="true"/>
+  <compiler angle="degree" inertiafromgeom="true" inertiagrouprange="1 3"/>
   <option gravity="0 0 -5" timestep="0.001"/>
   <default>
     <joint damping="0.5"/>
@@ -648,6 +650,8 @@ bool FMjcfParserPhysicsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Gravity"), Model->Gravity, FVector(0, 0, -5));
 	TestEqual(TEXT("Timestep"), Model->Timestep, 0.001);
 	TestEqual(TEXT("inertiafromgeom"), (int32)Model->InertiaFromGeom, (int32)EMjcfInertiaFromGeom::True);
+	TestEqual(TEXT("Lowest inertia group"), Model->InertiaGroupRange.X, 1);
+	TestEqual(TEXT("Highest inertia group"), Model->InertiaGroupRange.Y, 3);
 
 	const FMjcfBody& World = Model->WorldBody;
 	if (!TestEqual(TEXT("World bodies"), World.Bodies.Num(), 2))

@@ -1,12 +1,15 @@
 // Copyright (c) 2026 Advanced Micro Devices, Inc. All Rights Reserved.
 
-#include "Mjcf/MjcfMeshBuilder.h"
+#include "Mjcf/Builders/MjcfMeshBuilder.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/StaticMesh.h"
+#include "Math/QuatRotationTranslationMatrix.h"
 #include "Math/ScaleMatrix.h"
+#include "Math/TranslationMatrix.h"
 #include "Mjcf/MjcfAssetUtils.h"
-#include "MjcfConversion.h"
-#include "MjcfStl.h"
+#include "Model/MjcfModel.h"
+#include "Model/MjcfStl.h"
+#include "Physics/MjcfConversion.h"
 #include "StaticMeshAttributes.h"
 #include "StaticMeshOperations.h"
 
@@ -19,6 +22,14 @@ namespace
 	FMatrix ImportedToFile()
 	{
 		return FScaleMatrix(FVector(1, -1, 1));
+	}
+
+	/** Applies MJCF's mesh-asset transform in its specified order, then converts units and axes. */
+	FMatrix MeshToUnreal(const FMjcfMesh& Mesh)
+	{
+		return FTranslationMatrix(-Mesh.ReferencePosition)
+			* FQuatRotationTranslationMatrix(Mesh.ReferenceRotation.Inverse(), FVector::ZeroVector)
+			* FMjcfConversion::MeshToUnreal(Mesh.Scale);
 	}
 
 	/** MuJoCo's renderer keeps edges sharper than roughly this angle. */
@@ -53,9 +64,9 @@ namespace
 	}
 } // namespace
 
-void MjcfMeshBuilder::ConvertObjMesh(UStaticMesh& StaticMesh, const FVector& MeshScale)
+void MjcfMeshBuilder::ConvertObjMesh(UStaticMesh& StaticMesh, const FMjcfMesh& Mesh)
 {
-	const FMatrix Transform = ImportedToFile() * FMjcfConversion::MeshToUnreal(MeshScale);
+	const FMatrix Transform = ImportedToFile() * MeshToUnreal(Mesh);
 	for (int32 Lod = 0; Lod < StaticMesh.GetNumSourceModels(); ++Lod)
 	{
 		if (FMeshDescription* MeshDescription = StaticMesh.GetMeshDescription(Lod))
@@ -67,11 +78,11 @@ void MjcfMeshBuilder::ConvertObjMesh(UStaticMesh& StaticMesh, const FVector& Mes
 	StaticMesh.PostEditChange();
 }
 
-UStaticMesh* MjcfMeshBuilder::SaveTriangleMesh(const FMjcfTriangleMesh& Mesh, const FVector& MeshScale, TConstArrayView<FVector2f> CornerUVs,
+UStaticMesh* MjcfMeshBuilder::SaveTriangleMesh(const FMjcfTriangleMesh& Triangles, const FMjcfMesh& Mesh, TConstArrayView<FVector2f> CornerUVs,
 	const FString& Folder, const FString& Name, bool& bOutCreated)
 {
-	check(CornerUVs.IsEmpty() || CornerUVs.Num() == Mesh.Indices.Num());
-	const TArray<FVector3f> Normals = Mesh.ComputeCornerNormals(CreaseAngleDegrees);
+	check(CornerUVs.IsEmpty() || CornerUVs.Num() == Triangles.Indices.Num());
+	const TArray<FVector3f> Normals = Triangles.ComputeCornerNormals(CreaseAngleDegrees);
 
 	FMeshDescription Description;
 	FStaticMeshAttributes Attributes(Description);
@@ -82,24 +93,24 @@ UStaticMesh* MjcfMeshBuilder::SaveTriangleMesh(const FMjcfTriangleMesh& Mesh, co
 	const FPolygonGroupID Group = Description.CreatePolygonGroup();
 	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = MaterialSlot;
 
-	Description.ReserveNewVertices(Mesh.Positions.Num());
-	Description.ReserveNewVertexInstances(Mesh.Indices.Num());
-	Description.ReserveNewTriangles(Mesh.NumTriangles());
+	Description.ReserveNewVertices(Triangles.Positions.Num());
+	Description.ReserveNewVertexInstances(Triangles.Indices.Num());
+	Description.ReserveNewTriangles(Triangles.NumTriangles());
 	TArray<FVertexID> Vertices;
-	Vertices.Reserve(Mesh.Positions.Num());
-	for (const FVector3f& Position : Mesh.Positions)
+	Vertices.Reserve(Triangles.Positions.Num());
+	for (const FVector3f& Position : Triangles.Positions)
 	{
 		const FVertexID Vertex = Description.CreateVertex();
 		Positions[Vertex] = FVector3f(Position.X, -Position.Y, Position.Z);
 		Vertices.Add(Vertex);
 	}
-	for (int32 Triangle = 0; Triangle < Mesh.NumTriangles(); ++Triangle)
+	for (int32 Triangle = 0; Triangle < Triangles.NumTriangles(); ++Triangle)
 	{
 		FVertexInstanceID Corners[3];
 		for (int32 Corner = 0; Corner < 3; ++Corner)
 		{
 			const int32 Index = 3 * Triangle + Corner;
-			Corners[Corner] = Description.CreateVertexInstance(Vertices[Mesh.Indices[Index]]);
+			Corners[Corner] = Description.CreateVertexInstance(Vertices[Triangles.Indices[Index]]);
 			InstanceNormals[Corners[Corner]] = FVector3f(Normals[Index].X, -Normals[Index].Y, Normals[Index].Z);
 			// Like the OBJ translator, flip V, since Unreal's texture coordinates start at the top of the image.
 			UVs.Set(Corners[Corner], 0, CornerUVs.IsEmpty() ? FVector2f::ZeroVector : FVector2f(CornerUVs[Index].X, 1.0f - CornerUVs[Index].Y));
@@ -107,8 +118,16 @@ UStaticMesh* MjcfMeshBuilder::SaveTriangleMesh(const FMjcfTriangleMesh& Mesh, co
 		Description.CreateTriangle(Group, Corners);
 	}
 
-	FStaticMeshOperations::ApplyTransform(Description, ImportedToFile() * FMjcfConversion::MeshToUnreal(MeshScale), /*bApplyCorrectNormalTransform=*/true);
+	FStaticMeshOperations::ApplyTransform(Description, ImportedToFile() * MeshToUnreal(Mesh), /*bApplyCorrectNormalTransform=*/true);
 	return SaveStaticMesh(MoveTemp(Description), Folder, Name, bOutCreated);
+}
+
+UStaticMesh* MjcfMeshBuilder::SaveTriangleMesh(const FMjcfTriangleMesh& Mesh, const FVector& MeshScale, TConstArrayView<FVector2f> CornerUVs,
+	const FString& Folder, const FString& Name, bool& bOutCreated)
+{
+	FMjcfMesh Asset;
+	Asset.Scale = MeshScale;
+	return SaveTriangleMesh(Mesh, Asset, CornerUVs, Folder, Name, bOutCreated);
 }
 
 UStaticMesh* MjcfMeshBuilder::SavePlane(const FVector2D& HalfSize, const FVector2D& UVRepeat, const FString& Folder, const FString& Name, bool& bOutCreated)

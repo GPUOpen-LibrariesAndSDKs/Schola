@@ -1,0 +1,35 @@
+<mujoco model="bodies">
+  <!-- Collision shapes and mass: things that fall and land, and a body whose mass MuJoCo works out from several shapes. -->
+  <!-- Only geoms in group 0 count toward a body's mass, as in robosuite. -->
+  <compiler angle="radian" inertiagrouprange="0 0"/>
+  <worldbody>
+    <geom name="floor" type="plane" size="2 2 0.1"/>
+
+    <!-- Falls 0.9 m and comes to rest on the floor with its center 0.1 m up. Its drawn copy in group 1 has no mass. -->
+    <body name="box" pos="0 0 1">
+      <freejoint/>
+      <geom type="box" size="0.1 0.1 0.1"/>
+      <geom type="box" size="0.1 0.1 0.1" group="1" contype="0" conaffinity="0"/>
+    </body>
+
+    <!-- Has no joint, so it stays in the air, and the marble lands on it. -->
+    <body name="shelf" pos="-1 0 0.5">
+      <geom type="box" size="0.2 0.2 0.05"/>
+    </body>
+    <body name="marble" pos="-1 0 1">
+      <freejoint/>
+      <geom type="sphere" size="0.05"/>
+    </body>
+
+    <!-- One rigid body made of every kind of shape, some of them on a child body without a joint. -->
+    <body name="compound" pos="1 0 0.5">
+      <freejoint/>
+      <geom type="capsule" size="0.05 0.2" pos="0 0 0.1"/>
+      <geom type="cylinder" size="0.1 0.02" pos="0.3 0 0" mass="2"/>
+      <body name="welded" pos="0 0.2 0" axisangle="1 0 0 0.785398">
+        <geom type="box" size="0.05 0.1 0.15" density="500"/>
+        <geom type="ellipsoid" size="0.05 0.06 0.07" pos="0 0 0.3"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

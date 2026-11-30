@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Advanced Micro Devices, Inc. All Rights Reserved.
 
-#include "MjcfModel.h"
+#include "Model/MjcfModel.h"
 
 const FVector4 FMjcfGeom::DefaultRgba(0.5, 0.5, 0.5, 1);
 

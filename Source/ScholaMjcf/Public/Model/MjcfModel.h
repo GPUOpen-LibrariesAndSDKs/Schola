@@ -19,6 +19,12 @@ struct SCHOLAMJCF_API FMjcfMesh
 	/** Per-axis scale, from the mesh itself or its default class. */
 	FVector Scale = FVector::OneVector;
 
+	/** Origin of the mesh file's vertex frame, subtracted before rotation and scaling. */
+	FVector ReferencePosition = FVector::ZeroVector;
+
+	/** Orientation of the mesh file's vertex frame. Its inverse is applied before scaling. */
+	FQuat ReferenceRotation = FQuat::Identity;
+
 	/** Where the mesh is declared within its file, for example "mujoco/asset[#0]/mesh[wedge]". */
 	FString ElementPath;
 };
@@ -357,6 +363,9 @@ struct SCHOLAMJCF_API FMjcfModel
 	double Timestep = 0.002;
 
 	EMjcfInertiaFromGeom InertiaFromGeom = EMjcfInertiaFromGeom::Auto;
+
+	/** The lowest and highest geom groups, from <compiler inertiagrouprange>, whose geoms count when mass comes from geoms. */
+	FIntPoint InertiaGroupRange = FIntPoint(0, 5);
 
 	const FMjcfMesh* FindMesh(const FString& Name) const;
 	const FMjcfTexture* FindTexture(const FString& Name) const;

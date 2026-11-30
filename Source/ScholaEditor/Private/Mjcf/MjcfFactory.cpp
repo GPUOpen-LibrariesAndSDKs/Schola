@@ -9,12 +9,12 @@
 #include "LogScholaEditor.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Mjcf/Builders/MjcfBlueprintBuilder.h"
+#include "Mjcf/Builders/MjcfMaterialBuilder.h"
+#include "Mjcf/Builders/MjcfMeshBuilder.h"
 #include "Mjcf/MjcfAssetUtils.h"
-#include "Mjcf/MjcfBlueprintBuilder.h"
-#include "Mjcf/MjcfMaterialBuilder.h"
-#include "Mjcf/MjcfMeshBuilder.h"
-#include "MjcfParser.h"
-#include "MjcfStl.h"
+#include "Model/MjcfParser.h"
+#include "Model/MjcfStl.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace
@@ -85,7 +85,7 @@ namespace
 					UE_LOGFMT(LogScholaEditor, Error, "Could not import mesh \"{0}\" because Interchange created no static mesh from '{1}'", Mesh.Name, Mesh.File);
 					continue;
 				}
-				MjcfMeshBuilder::ConvertObjMesh(*StaticMesh, Mesh.Scale);
+				MjcfMeshBuilder::ConvertObjMesh(*StaticMesh, Mesh);
 			}
 			else
 			{
@@ -97,7 +97,7 @@ namespace
 					continue;
 				}
 				bool bCreated = false;
-				StaticMesh = MjcfMeshBuilder::SaveTriangleMesh(*Triangles, Mesh.Scale, {}, Folder, AssetName, bCreated);
+				StaticMesh = MjcfMeshBuilder::SaveTriangleMesh(*Triangles, Mesh, {}, Folder, AssetName, bCreated);
 				if (!StaticMesh)
 				{
 					continue;

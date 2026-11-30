@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Misc/Optional.h"
-#include "MjcfModel.h"
+#include "Model/MjcfModel.h"
 #include "Templates/Function.h"
 
 enum class EMjcfSeverity : uint8

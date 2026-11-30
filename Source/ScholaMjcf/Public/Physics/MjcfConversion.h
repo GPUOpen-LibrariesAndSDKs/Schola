@@ -27,4 +27,19 @@ public:
 
 	/** Returns the matrix that takes a mesh file's vertices to Unreal, applying the MJCF mesh scale first. */
 	static FMatrix MeshToUnreal(const FVector& MeshScale);
+
+	/** Converts a direction, such as a joint axis, which is mirrored like a position but keeps its length. */
+	static FVector ConvertDirection(const FVector& Direction);
+
+	// Unreal measures length in centimeters and keeps kilograms and seconds, so its unit of force is kg·cm/s² (a hundredth of
+	// a newton) and its unit of torque is kg·cm²/s². Mass needs no conversion.
+
+	/** Newtons to kg·cm/s². */
+	static constexpr double ConvertForce(double Newtons) { return Newtons * CentimetersPerMeter; }
+
+	/** Newton meters to kg·cm²/s². Also converts angular stiffness (N·m/rad) and angular damping (N·m·s/rad). */
+	static constexpr double ConvertTorque(double NewtonMeters) { return NewtonMeters * CentimetersPerMeter * CentimetersPerMeter; }
+
+	/** kg·m² to kg·cm². */
+	static constexpr double ConvertInertia(double KilogramSquareMeters) { return KilogramSquareMeters * CentimetersPerMeter * CentimetersPerMeter; }
 };

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Advanced Micro Devices, Inc. All Rights Reserved.
 
-#include "MjcfParser.h"
+#include "Model/MjcfParser.h"
 #include "Algo/Find.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -411,6 +411,11 @@ namespace
 			};
 			ReadBool(Compiler, Compiler.Attributes, TEXT("autolimits"), bAutoLimits);
 			ReadEnum(Compiler, Compiler.Attributes, TEXT("inertiafromgeom"), InertiaFromGeom, Model.InertiaFromGeom);
+			FVector2D InertiaGroups(Model.InertiaGroupRange);
+			if (ReadVector2D(Compiler, Compiler.Attributes, TEXT("inertiagrouprange"), InertiaGroups))
+			{
+				Model.InertiaGroupRange = FIntPoint(FMath::RoundToInt32(InertiaGroups.X), FMath::RoundToInt32(InertiaGroups.Y));
+			}
 		}
 
 		void ReadOption(const FElement& Option)
@@ -602,9 +607,29 @@ namespace
 			const FString Name = NameAttribute ? *NameAttribute : FPaths::GetBaseFilename(File);
 
 			FVector Scale = FVector::OneVector;
-			if (!ReadVector(Element, *Attributes, TEXT("scale"), Scale))
+			FVector ReferencePosition = FVector::ZeroVector;
+			TArray<double> ReferenceQuaternion;
+			if (!ReadVector(Element, *Attributes, TEXT("scale"), Scale)
+				|| !ReadVector(Element, *Attributes, TEXT("refpos"), ReferencePosition)
+				|| !ReadNumbers(Element, *Attributes, TEXT("refquat"), 0, 4, ReferenceQuaternion))
 			{
 				return;
+			}
+			FQuat ReferenceRotation = FQuat::Identity;
+			if (!ReferenceQuaternion.IsEmpty())
+			{
+				if (ReferenceQuaternion.Num() != 4)
+				{
+					Error(Element, TEXT("refquat needs 4 numbers"));
+					return;
+				}
+				ReferenceRotation = FQuat(ReferenceQuaternion[1], ReferenceQuaternion[2], ReferenceQuaternion[3], ReferenceQuaternion[0]);
+				if (ReferenceRotation.SizeSquared() < UE_DOUBLE_SMALL_NUMBER)
+				{
+					Error(Element, TEXT("refquat must not be zero"));
+					return;
+				}
+				ReferenceRotation.Normalize();
 			}
 
 			ReportIgnoredMeshAttributes(Element, *Attributes);
@@ -619,6 +644,8 @@ namespace
 			Mesh.Name = Name;
 			Mesh.File = ResolveAssetPath(File, MeshDir);
 			Mesh.Scale = Scale;
+			Mesh.ReferencePosition = ReferencePosition;
+			Mesh.ReferenceRotation = ReferenceRotation;
 			Mesh.ElementPath = Element.Path;
 		}
 
@@ -626,7 +653,7 @@ namespace
 		{
 			// The second group only affects MuJoCo's physics and rendering, not the geometry in the file.
 			static const TCHAR* const Handled[] = {
-				TEXT("name"), TEXT("class"), TEXT("file"), TEXT("scale"),
+				TEXT("name"), TEXT("class"), TEXT("file"), TEXT("scale"), TEXT("refpos"), TEXT("refquat"),
 				TEXT("content_type"), TEXT("smoothnormal"), TEXT("maxhullvert"), TEXT("inertia"), TEXT("material"),
 			};
 			for (const TPair<FString, FString>& Pair : Attributes)

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Advanced Micro Devices, Inc. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
-#include "MjcfConversion.h"
+#include "Physics/MjcfConversion.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -51,6 +51,24 @@ bool FMjcfConversionReferenceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Mesh scale is applied per axis before the axis conversion"), Mesh.TransformPosition(FVector(1, 2, 3)), FVector(50, -200, 600), Tolerance);
 	TestTrue(TEXT("The mesh conversion mirrors"), Mesh.Determinant() < 0);
 	TestTrue(TEXT("A negative mesh scale mirrors back"), FMjcfConversion::MeshToUnreal(FVector(1, -1, 1)).Determinant() > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMjcfConversionPhysicsUnitsTest, "Schola.Mjcf.Conversion.PhysicsUnits", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FMjcfConversionPhysicsUnitsTest::RunTest(const FString& Parameters)
+{
+	using namespace MjcfConversionTest;
+
+	TestEqual(TEXT("Directions are mirrored but keep their length"), FMjcfConversion::ConvertDirection(FVector(1, 2, 3)), FVector(1, -2, 3), Tolerance);
+
+	// Unreal measures mass in kilograms like MuJoCo, and lengths in centimeters.
+	TestEqual(TEXT("1 N = 1 kg m/s^2 = 100 kg cm/s^2"), FMjcfConversion::ConvertForce(1.0), 100.0, Tolerance);
+	TestEqual(TEXT("1 N m = 1 kg m^2/s^2 = 10000 kg cm^2/s^2"), FMjcfConversion::ConvertTorque(1.0), 10000.0, Tolerance);
+	TestEqual(TEXT("1 kg m^2 = 10000 kg cm^2"), FMjcfConversion::ConvertInertia(1.0), 10000.0, Tolerance);
+
+	// The same weight gives the same acceleration in both sets of units: 9.81 m/s^2 is 981 cm/s^2.
+	const double Mass = 2.5;
+	TestEqual(TEXT("Force over mass is the acceleration in centimeters"), FMjcfConversion::ConvertForce(Mass * 9.81) / Mass, 981.0, 1e-9);
 	return true;
 }
 

@@ -1,0 +1,11 @@
+<mujoco model="pendulum">
+  <!-- A 1 kg bob 0.5 m below a hinge. It starts 0.1 rad away from hanging straight down, so it swings between the joint
+       angles 0 and -0.2. -->
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="pendulum" pos="0 0 1" axisangle="0 1 0 0.1">
+      <joint name="swing" type="hinge" axis="0 1 0"/>
+      <geom name="bob" type="sphere" size="0.02" pos="0 0 -0.5" mass="1"/>
+    </body>
+  </worldbody>
+</mujoco>

@@ -1,0 +1,24 @@
+<mujoco model="multi_hinge">
+  <compiler angle="radian"/>
+  <worldbody>
+    <!-- Three hinges at one point, with the weight off to the side of and below them, so that it swings about all three.
+         Hanging straight down is about 0.4 rad from the start about Y and 0.25 rad about X, so no turn reaches a quarter. -->
+    <body name="gimbal" pos="0 0 1">
+      <joint name="gimbal_x" type="hinge" axis="1 0 0" damping="0.002"/>
+      <joint name="gimbal_y" type="hinge" axis="0 1 0" damping="0.002"/>
+      <joint name="gimbal_z" type="hinge" axis="0 0 1" damping="0.002"/>
+      <geom type="sphere" size="0.03" pos="0.08 0.05 -0.2" mass="1"/>
+    </body>
+    <!-- Two hinges at one point, holding a ball centered on them, so that gravity doesn't turn it. Its inertia about any
+         axis through its center is 0.004 kg·m². -->
+    <body name="turret" pos="1 0 1">
+      <joint name="tilt" type="hinge" axis="1 0 0"/>
+      <joint name="pan" type="hinge" axis="0 1 0"/>
+      <geom type="sphere" size="0.1" mass="1"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="tilt_servo" joint="tilt" kp="2" dampratio="1"/>
+    <motor name="pan_motor" joint="pan"/>
+  </actuator>
+</mujoco>

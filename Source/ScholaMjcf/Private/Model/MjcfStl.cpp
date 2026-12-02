@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int64 HeaderSize = 84;
+	constexpr int64 StlHeaderSize = 84;
 	constexpr int64 TriangleSize = 50;
 
 	/** Returns Value with -0 replaced by +0, which compares equal to it but hashes differently. */
@@ -148,7 +148,7 @@ TOptional<FMjcfTriangleMesh> FMjcfStlReader::Read(TConstArrayView<uint8> Bytes, 
 		OutError = FString::Printf(TEXT("The file is too short to be an STL file (%d bytes)"), Bytes.Num());
 		return {};
 	}
-	const int64 NeededSize = HeaderSize + int64(NumTriangles) * TriangleSize;
+	const int64 NeededSize = StlHeaderSize + int64(NumTriangles) * TriangleSize;
 	if (Bytes.Num() < NeededSize)
 	{
 		OutError = StartsWithSolid(Bytes)

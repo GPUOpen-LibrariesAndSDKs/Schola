@@ -151,6 +151,12 @@ struct SCHOLAMJCF_API FMjcfGeom
 	/** Sliding, torsional, and rolling friction. */
 	FVector Friction = FVector(1, 0.005, 0.0001);
 
+	/**
+	 * When two geoms collide, MuJoCo uses the contact parameters of the one with the higher priority, and the larger friction
+	 * of each kind when the priorities are equal.
+	 */
+	int32 Priority = 0;
+
 	/** The geom's mass in kilograms when given, in which case Density is ignored. */
 	TOptional<double> Mass;
 

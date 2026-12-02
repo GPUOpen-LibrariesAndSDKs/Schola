@@ -10,6 +10,7 @@
 class FMjcfMaterialBuilder;
 class UBlueprint;
 class UMaterialInterface;
+class UPhysicalMaterial;
 class UMjcfJointComponent;
 class USCS_Node;
 class UStaticMesh;
@@ -58,6 +59,9 @@ private:
 		/** The collision shapes of all of its bodies, in the frame of Node. */
 		FKAggregateGeom Shapes;
 
+		/** The geoms that Shapes came from, which decide the body's friction. */
+		TArray<const FMjcfGeom*> CollidingGeoms;
+
 		/** The mass of all of its bodies, in the frame of Node and in MuJoCo's units. */
 		FMjcfMassProperties Mass;
 	};
@@ -93,6 +97,22 @@ private:
 
 	/** Adds the constraint for Body's joints between BodyNode and Parent. Returns null for a body with a free joint, which needs none. */
 	UMjcfJointComponent* AddJoints(const FMjcfBody& Body, const FString& BodyLabel, USCS_Node& BodyNode, const FPhysicsBody& Parent);
+
+	/**
+	 * Records the largest sliding friction at each geom priority, to tell how MuJoCo would resolve contacts between them.
+	 * Unreal gives a whole physics body one material, and combines the materials of two bodies by the larger of their combine
+	 * modes (Average < Min < Multiply < Max), so MuJoCo's rule is approximated; see GetFrictionMaterial.
+	 */
+	void FindFrictionPriorities(const FMjcfBody& Body);
+
+	/**
+	 * Returns the physical material for a body with these colliding geoms: the sliding friction of its highest-priority geoms,
+	 * which MuJoCo uses over a lower-priority geom's, combined by taking the larger value like MuJoCo does for equal
+	 * priorities. When the model has priorities, a body whose friction is below that of lower priorities combines by Min and
+	 * the lowest priorities by Average, so that body's value wins; otherwise every body combines by Max, which is exact.
+	 * Torsional and rolling friction aren't supported.
+	 */
+	UPhysicalMaterial* GetFrictionMaterial(const TArray<const FMjcfGeom*>& Geoms);
 
 	/** Gives the body component its collision shapes and mass, and makes it simulate if it moves. */
 	void FinishPhysicsBody(FPhysicsBody& PhysicsBody, const FMjcfBody& Body);
@@ -134,6 +154,14 @@ private:
 	TSet<FString> Reported;
 
 	FMjcfCollisionBuilder Collision;
+
+	/** The largest sliding friction of the colliding geoms at each priority. */
+	TMap<int32, double> FrictionByPriority;
+
+	/** Whether some higher priority has less friction than a lower one, so its value must override the larger one. */
+	bool bPriorityLowersFriction = false;
+
+	TMap<FString, UPhysicalMaterial*> FrictionMaterials;
 
 	/** The geoms FindCollisionStandIns found, which collide but aren't drawn. */
 	TSet<const FMjcfGeom*> CollisionStandIns;

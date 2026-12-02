@@ -386,6 +386,28 @@ bool FMjcfPhysicsRestingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMjcfPhysicsArmatureTest, "Schola.Mjcf.Physics.Armature", MjcfPhysicsTest::Flags)
+bool FMjcfPhysicsArmatureTest::RunTest(const FString& Parameters)
+{
+	using namespace MjcfPhysicsTest;
+
+	FSimulation Simulation(*this, TEXT("armature.xml"));
+	const UMjcfBodyComponent* Body = Simulation.IsValid() ? Simulation.GetBody(TEXT("rotor")) : nullptr;
+	if (!Body)
+	{
+		return false;
+	}
+
+	// The armature is added about the hinge axis only, so only the moment along Z (the largest, 0.3) grows, to 0.31.
+	const FVector Tensor = Body->BodyInstance.GetBodyInertiaTensor();
+	TArray<double> Moments = { Tensor.X, Tensor.Y, Tensor.Z };
+	Moments.Sort();
+	TestEqual(TEXT("Smallest moment of inertia is unchanged"), Moments[0], FMjcfConversion::ConvertInertia(0.1), 1.0);
+	TestEqual(TEXT("Middle moment of inertia is unchanged"), Moments[1], FMjcfConversion::ConvertInertia(0.2), 1.0);
+	TestEqual(TEXT("The moment about the hinge includes the armature"), Moments[2], FMjcfConversion::ConvertInertia(0.31), 1.0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMjcfPhysicsPendulumTest, "Schola.Mjcf.Physics.Pendulum", MjcfPhysicsTest::Flags)
 bool FMjcfPhysicsPendulumTest::RunTest(const FString& Parameters)
 {

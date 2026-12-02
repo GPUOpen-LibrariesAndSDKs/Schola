@@ -1330,6 +1330,7 @@ namespace
 			double Group = 0;
 			double ConType = Out.ConType;
 			double ConAffinity = Out.ConAffinity;
+			double Priority = Out.Priority;
 			double Mass = 0;
 			FFramePlacement Placement;
 			if (!ReadEnum(Element, *Attributes, TEXT("type"), Types, Out.Type)
@@ -1339,6 +1340,7 @@ namespace
 				|| !ReadDouble(Element, *Attributes, TEXT("contype"), ConType)
 				|| !ReadDouble(Element, *Attributes, TEXT("conaffinity"), ConAffinity)
 				|| !ReadNumbers(Element, *Attributes, TEXT("friction"), 1, 3, Friction)
+				|| !ReadDouble(Element, *Attributes, TEXT("priority"), Priority)
 				|| !ReadDouble(Element, *Attributes, TEXT("mass"), Mass)
 				|| !ReadDouble(Element, *Attributes, TEXT("density"), Out.Density)
 				|| !ReadPlacement(Element, *Attributes, Placement))
@@ -1356,6 +1358,7 @@ namespace
 			Out.Group = FMath::RoundToInt32(Group);
 			Out.ConType = FMath::RoundToInt32(ConType);
 			Out.ConAffinity = FMath::RoundToInt32(ConAffinity);
+			Out.Priority = FMath::RoundToInt32(Priority);
 			if (Attributes->Contains(TEXT("mass")))
 			{
 				Out.Mass = Mass;

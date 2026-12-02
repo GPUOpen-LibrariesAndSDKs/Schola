@@ -43,7 +43,12 @@ namespace
 	TStrongObjectPtr<UInterchangeGenericAssetsPipeline> MakeImportPipeline()
 	{
 		TStrongObjectPtr<UInterchangeGenericAssetsPipeline> Pipeline(NewObject<UInterchangeGenericAssetsPipeline>(GetTransientPackage()));
+#if ENGINE_MAJOR_VERSION > 5 || ENGINE_MINOR_VERSION >= 8
+		// UE 5.8 replaced the bCombineStaticMeshes flag with a behavior enum.
+		Pipeline->MeshPipeline->CombineStaticMeshesBehavior = EInterchangeCombineStaticMeshesBehavior::All;
+#else
 		Pipeline->MeshPipeline->bCombineStaticMeshes = true;
+#endif
 		Pipeline->MeshPipeline->bCollision = false;
 		Pipeline->MaterialPipeline->bImportMaterials = false;
 		return Pipeline;

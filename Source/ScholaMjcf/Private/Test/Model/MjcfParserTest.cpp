@@ -603,7 +603,7 @@ bool FMjcfParserPhysicsTest::RunTest(const FString& Parameters)
   <option gravity="0 0 -5" timestep="0.001"/>
   <default>
     <joint damping="0.5"/>
-    <geom friction="0.8" contype="0"/>
+    <geom friction="0.8" contype="0" priority="1"/>
     <default class="arm">
       <joint armature="0.1" range="-90 90"/>
       <motor ctrlrange="-1 1"/>
@@ -618,7 +618,7 @@ bool FMjcfParserPhysicsTest::RunTest(const FString& Parameters)
     <body name="cart" pos="0 0 1" gravcomp="1">
       <freejoint name="free"/>
       <inertial pos="0 0 0.1" mass="2" diaginertia="0.1 0.2 0.3"/>
-      <geom type="box" size="0.1 0.1 0.1" mass="3" conaffinity="2" friction="0.5 0.01"/>
+      <geom type="box" size="0.1 0.1 0.1" mass="3" conaffinity="2" friction="0.5 0.01" priority="2"/>
       <body name="arm" childclass="arm">
         <frame pos="0 0 0.2" euler="0 0 90">
           <joint name="shoulder" pos="0.1 0 0" axis="1 0 0" ref="30" frictionloss="2"/>
@@ -680,6 +680,7 @@ bool FMjcfParserPhysicsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("contype from the default"), Box.ConType, 0);
 		TestEqual(TEXT("conaffinity"), Box.ConAffinity, 2);
 		TestEqual(TEXT("Partial friction keeps MuJoCo's other values"), Box.Friction, FVector(0.5, 0.01, 0.0001));
+		TestEqual(TEXT("priority overrides the default's"), Box.Priority, 2);
 		TestTrue(TEXT("Geom mass"), Box.Mass.IsSet() && *Box.Mass == 3.0);
 	}
 	if (!TestEqual(TEXT("Cart child bodies"), Cart.Bodies.Num(), 2))
@@ -707,6 +708,7 @@ bool FMjcfParserPhysicsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Density"), Arm.Geoms[0].Density, 500.0);
 		TestFalse(TEXT("No mass when density is used"), Arm.Geoms[0].Mass.IsSet());
 		TestEqual(TEXT("childclass inherits main's friction"), Arm.Geoms[0].Friction.X, 0.8);
+		TestEqual(TEXT("childclass inherits main's priority"), Arm.Geoms[0].Priority, 1);
 	}
 	if (TestEqual(TEXT("Arm child bodies"), Arm.Bodies.Num(), 1) && TestEqual(TEXT("Slider joints"), Arm.Bodies[0].Joints.Num(), 1))
 	{

@@ -22,6 +22,7 @@
 #include "Mjcf/MjcfAssetUtils.h"
 #include "Model/MjcfModel.h"
 #include "Physics/MjcfConversion.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/PhysicsSettings.h"
 
 namespace
@@ -154,6 +155,22 @@ UBlueprint* FMjcfBlueprintBuilder::Build(UObject* Package, FName Name)
 	}
 
 	FindCollisionStandIns();
+	FrictionByPriority.Reset();
+	FrictionMaterials.Reset();
+	bPriorityLowersFriction = false;
+	FindFrictionPriorities(Model.WorldBody);
+	{
+		TArray<int32> Priorities;
+		FrictionByPriority.GetKeys(Priorities);
+		Priorities.Sort();
+		double LowerMax = 0;
+		for (int32 Index = 0; Index < Priorities.Num(); ++Index)
+		{
+			const double Friction = FrictionByPriority[Priorities[Index]];
+			bPriorityLowersFriction |= Index > 0 && Friction < LowerMax;
+			LowerMax = FMath::Max(LowerMax, Friction);
+		}
+	}
 	AddBody(Model.WorldBody, nullptr, nullptr, FTransform::Identity);
 	AddContactExcludes();
 	AddActuators();
@@ -221,6 +238,26 @@ FMjcfMassProperties FMjcfBlueprintBuilder::AddBody(const FMjcfBody& Body, USCS_N
 	}
 	if (bOwnPhysicsBody)
 	{
+		// A joint's armature is inertia it adds to its own axis only, like a motor's rotor behind a gearbox. Unreal has no
+		// such term, so add it to the inertia of the body the joint turns. The matrix is in the body's frame, as is the axis.
+		if (!bWorld && Own.Mass.Mass > 0)
+		{
+			for (const FMjcfJoint& Source : Body.Joints)
+			{
+				const FVector Axis = Source.Axis.GetSafeNormal();
+				if (Source.Type != EMjcfJointType::Hinge || Source.Armature <= 0 || Axis.IsZero())
+				{
+					continue;
+				}
+				for (int32 Row = 0; Row < 3; ++Row)
+				{
+					for (int32 Column = 0; Column < 3; ++Column)
+					{
+						Own.Mass.Inertia[Row][Column] += Source.Armature * Axis[Row] * Axis[Column];
+					}
+				}
+			}
+		}
 		FinishPhysicsBody(Own, Body);
 	}
 	return Mass.Transformed(BodyInParent);
@@ -270,6 +307,7 @@ void FMjcfBlueprintBuilder::AddCollision(const FMjcfGeom& Geom, const FString& B
 		}
 		return;
 	}
+	PhysicsBody.CollidingGeoms.Add(&Geom);
 	if ((Geom.Type == EMjcfGeomType::Cylinder || Geom.Type == EMjcfGeomType::Ellipsoid) && IsFirstReport(*FString::Printf(TEXT("Convex_%s"), TypeName(Geom.Type))))
 	{
 		UE_LOGFMT(LogScholaEditor, Warning, "{0} geoms such as \"{1}\" collide as shapes with flat sides, because Unreal has no collision shape like them (reported once)", TypeName(Geom.Type), Label);
@@ -312,9 +350,10 @@ UMjcfJointComponent* FMjcfBlueprintBuilder::AddJoints(const FMjcfBody& Body, con
 		}
 		return nullptr;
 	}
-	if (Body.Joints.ContainsByPredicate([](const FMjcfJoint& Joint) { return Joint.Armature > 0; }) && IsFirstReport(TEXT("Armature")))
+	// Armature on hinges becomes extra body inertia in AddBody. A slide joint's would be extra mass along one axis only.
+	if (Body.Joints.ContainsByPredicate([](const FMjcfJoint& Joint) { return Joint.Armature > 0 && Joint.Type != EMjcfJointType::Hinge; }) && IsFirstReport(TEXT("Armature")))
 	{
-		UE_LOGFMT(LogScholaEditor, Warning, "Joints such as those of body \"{0}\" have armature, which isn't supported; they are easier to turn than in MuJoCo (reported once)", BodyLabel);
+		UE_LOGFMT(LogScholaEditor, Warning, "Joints such as the non-hinge joints of body \"{0}\" have armature, which is only supported on hinges; they are easier to move than in MuJoCo (reported once)", BodyLabel);
 	}
 
 	USCS_Node* Node = AddNode(UMjcfJointComponent::StaticClass(), BodyLabel + TEXT("_Joint"), &BodyNode, FTransform::Identity);
@@ -335,8 +374,104 @@ UMjcfJointComponent* FMjcfBlueprintBuilder::AddJoints(const FMjcfBody& Body, con
 	Constraint->ComponentName1.ComponentName = BodyNode.GetVariableName();
 	Constraint->ComponentName2.ComponentName = Parent.Node->GetVariableName();
 	// MuJoCo never lets a body collide with its parent, unless the parent can't move.
-	Constraint->ConstraintInstance.ProfileInstance.bDisableCollision = Parent.bMoves;
-	return Constraint;
+	Constraint->ConstraintInstance.ProfileInstance.bDisableCollision = Parent.bMoves;	return Constraint;
+}
+
+void FMjcfBlueprintBuilder::FindFrictionPriorities(const FMjcfBody& Body)
+{
+	for (const FMjcfGeom& Geom : Body.Geoms)
+	{
+		if (FMjcfCollisionBuilder::Collides(Geom))
+		{
+			double& Friction = FrictionByPriority.FindOrAdd(Geom.Priority, 0.0);
+			Friction = FMath::Max(Friction, Geom.Friction.X);
+		}
+	}
+	for (const FMjcfBody& Child : Body.Bodies)
+	{
+		FindFrictionPriorities(Child);
+	}
+}
+
+UPhysicalMaterial* FMjcfBlueprintBuilder::GetFrictionMaterial(const TArray<const FMjcfGeom*>& Geoms)
+{
+	if (Geoms.IsEmpty())
+	{
+		return nullptr;
+	}
+
+	// MuJoCo uses the contact parameters of the higher-priority geom of a pair, so a body's friction is its top priority's.
+	int32 Priority = TNumericLimits<int32>::Lowest();
+	for (const FMjcfGeom* Geom : Geoms)
+	{
+		Priority = FMath::Max(Priority, Geom->Priority);
+	}
+	double Friction = 0;
+	for (const FMjcfGeom* Geom : Geoms)
+	{
+		if (Geom->Priority == Priority)
+		{
+			Friction = FMath::Max(Friction, Geom->Friction.X);
+		}
+	}
+
+	int32 LowestPriority = Priority;
+	double LowerMax = 0;
+	for (const TPair<int32, double>& Pair : FrictionByPriority)
+	{
+		LowestPriority = FMath::Min(LowestPriority, Pair.Key);
+		if (Pair.Key < Priority)
+		{
+			LowerMax = FMath::Max(LowerMax, Pair.Value);
+		}
+	}
+	// With no priorities in play, the larger of two frictions is exactly MuJoCo's rule. Otherwise a prioritized body must
+	// override the value of the lower ones even when that is the smaller: Unreal takes the larger combine mode of two bodies,
+	// so Min beats Average, and Max beats both.
+	EFrictionCombineMode::Type Mode = EFrictionCombineMode::Max;
+	if (bPriorityLowersFriction)
+	{
+		if (Priority > LowestPriority && Friction < LowerMax)
+		{
+			Mode = EFrictionCombineMode::Min;
+		}
+		else if (Priority == LowestPriority)
+		{
+			Mode = EFrictionCombineMode::Average;
+		}
+		if (IsFirstReport(TEXT("FrictionPriority")))
+		{
+			UE_LOGFMT(LogScholaEditor, Warning, "Geoms have friction priorities that lower the friction of their contacts. Unreal can only approximate that: contacts of the lowest priority use the average of their friction instead of the larger (reported once)");
+		}
+	}
+
+	const FString Key = FString::Printf(TEXT("%.9g %d"), Friction, int32(Mode));
+	if (UPhysicalMaterial* const* Found = FrictionMaterials.Find(Key))
+	{
+		return *Found;
+	}
+	const TCHAR* ModeName = Mode == EFrictionCombineMode::Min ? TEXT("Min") : Mode == EFrictionCombineMode::Average ? TEXT("Avg") : TEXT("Max");
+	const FString Name = MjcfAssetUtils::ClaimName(FString::Printf(TEXT("Friction_%s_%s"), *MjcfAssetUtils::SanitizeName(FString::SanitizeFloat(Friction)), ModeName), UsedNames);
+	bool bCreated = false;
+	UPhysicalMaterial* Material = MjcfAssetUtils::FindOrCreateAsset<UPhysicalMaterial>(Folder, Name, bCreated);
+	FrictionMaterials.Add(Key, Material);
+	if (!Material)
+	{
+		return nullptr;
+	}
+	Material->Friction = float(Friction);
+	Material->StaticFriction = float(Friction);
+	// MuJoCo's contacts are soft and bounce very little, unlike Unreal's default restitution of 0.3.
+	Material->Restitution = 0.0f;
+	Material->bOverrideFrictionCombineMode = true;
+	Material->FrictionCombineMode = Mode;
+	Material->MarkPackageDirty();
+	if (bCreated)
+	{
+		FAssetRegistryModule::AssetCreated(Material);
+	}
+	Assets.Add(Material);
+	return Material;
 }
 
 void FMjcfBlueprintBuilder::FinishPhysicsBody(FPhysicsBody& PhysicsBody, const FMjcfBody& Body)
@@ -348,6 +483,10 @@ void FMjcfBlueprintBuilder::FinishPhysicsBody(FPhysicsBody& PhysicsBody, const F
 		PhysicsBody.Shapes.SphereElems.Emplace(PlaceholderRadius);
 	}
 	Template->CollisionShapes = PhysicsBody.Shapes;
+	if (UPhysicalMaterial* Friction = GetFrictionMaterial(PhysicsBody.CollidingGeoms))
+	{
+		Template->BodyInstance.SetPhysMaterialOverride(Friction);
+	}
 	Template->SetCollisionProfileName(PhysicsBody.bMoves ? UCollisionProfile::PhysicsActor_ProfileName : UCollisionProfile::BlockAll_ProfileName);
 	if (!bHasShapes)
 	{

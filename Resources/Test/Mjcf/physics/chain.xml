@@ -1,0 +1,30 @@
+<mujoco model="chain">
+  <!-- Five links hinged end to end. They start out straight and horizontal, then swing down and whip around. -->
+  <compiler angle="radian"/>
+  <default>
+    <joint type="hinge" axis="0 1 0" damping="0.02"/>
+    <geom type="capsule" fromto="0 0 0 0.2 0 0" size="0.02"/>
+  </default>
+  <worldbody>
+    <body name="link1" pos="0 0 2">
+      <joint name="hinge1"/>
+      <geom/>
+      <body name="link2" pos="0.2 0 0">
+        <joint name="hinge2"/>
+        <geom/>
+        <body name="link3" pos="0.2 0 0">
+          <joint name="hinge3"/>
+          <geom/>
+          <body name="link4" pos="0.2 0 0">
+            <joint name="hinge4"/>
+            <geom/>
+            <body name="link5" pos="0.2 0 0">
+              <joint name="hinge5"/>
+              <geom/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

@@ -1,0 +1,12 @@
+<mujoco model="armature">
+  <!-- A body with principal moments 0.1, 0.2, 0.3 kg m^2, hinged about Z with 0.01 kg m^2 of armature. MuJoCo adds the
+       armature to the hinge's own inertia, so the body should turn like one with moments 0.1, 0.2, 0.31. -->
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="rotor" pos="0 0 1">
+      <joint name="turn" type="hinge" axis="0 0 1" armature="0.01"/>
+      <inertial pos="0 0 0" mass="1" diaginertia="0.1 0.2 0.3"/>
+      <geom name="shell" type="box" size="0.05 0.05 0.05" mass="0"/>
+    </body>
+  </worldbody>
+</mujoco>

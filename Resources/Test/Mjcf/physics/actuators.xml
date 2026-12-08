@@ -1,0 +1,50 @@
+<mujoco model="actuators">
+  <compiler angle="radian"/>
+  <default>
+    <joint type="hinge" axis="0 1 0"/>
+    <default class="arm">
+      <!-- Gravity turns a horizontal arm toward positive angles with about 2 N·m. -->
+      <geom type="capsule" fromto="0 0 0 0.4 0 0" size="0.02" mass="1"/>
+    </default>
+    <default class="wheel">
+      <!-- A wheel turns about its own axis, so gravity doesn't turn it. Its inertia about the axle is 0.01 kg·m². -->
+      <geom type="cylinder" size="0.1 0.02" zaxis="0 1 0" mass="2"/>
+    </default>
+  </default>
+  <worldbody>
+    <body name="arm" pos="0 0 1">
+      <joint name="shoulder"/>
+      <geom class="arm"/>
+    </body>
+    <body name="servo_arm" pos="0 1 1">
+      <joint name="servo_joint"/>
+      <geom class="arm"/>
+    </body>
+    <body name="lever" pos="0 2 1">
+      <joint name="pivot"/>
+      <geom class="arm"/>
+    </body>
+    <body name="wheel" pos="0 3 1">
+      <joint name="axle"/>
+      <geom class="wheel"/>
+    </body>
+    <body name="flywheel" pos="0 4 1">
+      <joint name="spindle"/>
+      <geom class="wheel"/>
+    </body>
+    <!-- A 1 kg weight that slides straight up and down. -->
+    <body name="elevator" pos="0 5 1">
+      <joint name="shaft" type="slide" axis="0 0 1" damping="0.01"/>
+      <geom type="box" size="0.05 0.05 0.05" mass="1"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="hold" joint="shoulder" kp="200" kv="20" ctrlrange="-1 1"/>
+    <!-- The same position actuator written in MuJoCo's general form. -->
+    <general name="servo" joint="servo_joint" gainprm="200" biastype="affine" biasprm="0 -200 -20"/>
+    <motor name="lift" joint="pivot"/>
+    <velocity name="spin" joint="axle" kv="5"/>
+    <motor name="torque" joint="spindle" gear="5" ctrlrange="-1 1"/>
+    <motor name="raise" joint="shaft"/>
+  </actuator>
+</mujoco>

@@ -1,0 +1,32 @@
+<mujoco model="resting">
+  <!-- Friction on light things: a box of 5 g and one of 0.5 kg on each of two slopes. Friction holds both on the gentle slope, -->
+  <!-- and both slide down the steep one equally fast, because how fast something slides doesn't depend on its mass. -->
+  <compiler angle="radian"/>
+  <worldbody>
+    <!-- 10 degrees. Each box starts flat on the slope: 0.03 m from the slope's middle along its normal. -->
+    <body name="gentle_slope" pos="0 0 0.5" axisangle="0 1 0 0.174533">
+      <geom type="box" size="0.5 0.5 0.02"/>
+    </body>
+    <body name="gentle_light" pos="0.005209 -0.2 0.529544" axisangle="0 1 0 0.174533">
+      <freejoint/>
+      <geom type="box" size="0.01 0.01 0.01" mass="0.005"/>
+    </body>
+    <body name="gentle_heavy" pos="0.005209 0.2 0.529544" axisangle="0 1 0 0.174533">
+      <freejoint/>
+      <geom type="box" size="0.01 0.01 0.01" mass="0.5"/>
+    </body>
+
+    <!-- 50 degrees, which is too steep for friction to hold anything in either engine. -->
+    <body name="steep_slope" pos="3 0 1" axisangle="0 1 0 0.872665">
+      <geom type="box" size="1 0.5 0.02"/>
+    </body>
+    <body name="steep_light" pos="3.022981 -0.2 1.019284" axisangle="0 1 0 0.872665">
+      <freejoint/>
+      <geom type="box" size="0.01 0.01 0.01" mass="0.005"/>
+    </body>
+    <body name="steep_heavy" pos="3.022981 0.2 1.019284" axisangle="0 1 0 0.872665">
+      <freejoint/>
+      <geom type="box" size="0.01 0.01 0.01" mass="0.5"/>
+    </body>
+  </worldbody>
+</mujoco>

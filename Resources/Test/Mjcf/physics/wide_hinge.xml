@@ -1,0 +1,12 @@
+<mujoco model="wide_hinge">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="wheel" pos="0 0 1">
+      <joint name="axle" type="hinge" axis="0 1 0" range="-1.7 2.4"/>
+      <geom type="sphere" size="0.1" mass="1"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="servo" joint="axle" kp="2" dampratio="1"/>
+  </actuator>
+</mujoco>

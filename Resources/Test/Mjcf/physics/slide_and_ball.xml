@@ -1,0 +1,16 @@
+<mujoco model="slide_and_ball">
+  <compiler angle="radian"/>
+  <worldbody>
+    <!-- Slides down a rail tilted 45 degrees until the end of its range, 0.3 m along the rail. -->
+    <body name="slider" pos="0 0 1">
+      <joint name="rail" type="slide" axis="1 0 -1" range="-0.1 0.3" damping="2"/>
+      <geom type="box" size="0.05 0.05 0.05" mass="1"/>
+    </body>
+
+    <!-- Hangs from a ball joint and starts out to the side, so it swings about the joint in every direction. -->
+    <body name="hanging" pos="1 0 1">
+      <joint name="socket" type="ball"/>
+      <geom type="sphere" size="0.03" pos="0.2 0.1 -0.3" mass="1"/>
+    </body>
+  </worldbody>
+</mujoco>

@@ -148,6 +148,19 @@ bool FMjcfStlNormalsTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Box edges are sharper than the crease, so every corner keeps its face's outward normal"), bFlat);
 
+	FMjcfTriangleMesh SmallBox = *Cube;
+	for (FVector3f& Position : SmallBox.Positions)
+	{
+		Position *= 0.001f; // Model-scale STL triangles in meters, before conversion to centimeters.
+	}
+	const TArray<FVector3f> SmallNormals = SmallBox.ComputeCornerNormals(40);
+	bool bScaleInvariant = true;
+	for (int32 Corner = 0; Corner < CubeNormals.Num(); ++Corner)
+	{
+		bScaleInvariant &= SmallNormals[Corner].Equals(CubeNormals[Corner], 1e-6f);
+	}
+	TestTrue(TEXT("Millimeter-scale faces keep the same outward normals"), bScaleInvariant);
+
 	// Two triangles meeting along the X axis, each tilted 10 degrees from +Z.
 	const float Rise = FMath::Tan(FMath::DegreesToRadians(10.0f));
 	TArray<FTriangle> Fold;

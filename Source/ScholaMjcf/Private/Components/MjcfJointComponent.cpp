@@ -21,6 +21,9 @@ namespace
 	 */
 	constexpr double GimbalLimit = 0.01;
 
+	/** Keep quaternion drive errors short of the half-turn where Chaos can choose the opposite direction. */
+	constexpr double MaxLimitedTwistError = 3.0;
+
 	bool IsLinear(EMjcfJointAxis Axis)
 	{
 		return Axis == EMjcfJointAxis::LinearX || Axis == EMjcfJointAxis::LinearY || Axis == EMjcfJointAxis::LinearZ;
@@ -125,7 +128,7 @@ namespace
 
 UMjcfJointComponent::UMjcfJointComponent()
 {
-	// Only joints with a motor's force to apply tick, before each physics step. See UpdateDrives.
+	// Tick before physics only when applying a motor's force or tracking a moving drive target. See UpdateDrives.
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
 	PrimaryComponentTick.TickGroup = TG_PrePhysics;
@@ -237,6 +240,7 @@ void UMjcfJointComponent::InitializeComponent()
 	const FTransform Moved = PoseAt([](const FMjcfImportedJoint& Joint) { return Joint.InitialPosition - Joint.Reference; });
 	ConstraintInstance.SetRefFrame(EConstraintFrame::Frame2, Moved.Inverse() * ConstraintInstance.GetRefFrame(EConstraintFrame::Frame2));
 	InitFriction();
+	UpdateDrives();
 }
 
 void UMjcfJointComponent::OnUnregister()
@@ -252,6 +256,14 @@ void UMjcfJointComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	FBodyInstance* Body = GetBodyInstance(EConstraintFrame::Frame1);
 	FBodyInstance* Parent = GetBodyInstance(EConstraintFrame::Frame2);
 	if (!Body || !Body->IsValidBodyInstance())
+	{
+		return;
+	}
+	if (bTrackLimitedTwistTarget)
+	{
+		ConstraintInstance.SetAngularOrientationTarget(GetLimitedTwistTarget());
+	}
+	if (!Joints.ContainsByPredicate([](const FMjcfImportedJoint& Joint) { return Joint.DirectForce != 0; }))
 	{
 		return;
 	}
@@ -338,14 +350,30 @@ void UMjcfJointComponent::UpdateDrives()
 		}
 	}
 	// The spring of each hinge pulls toward its own angle; together they make one target orientation.
-	Angular.OrientationTarget = PoseAt([](const FMjcfImportedJoint& Joint) { return SpringTarget(Joint) - Joint.Reference; }).Rotator();
+	const FTwistConstraint& Twist = ConstraintInstance.ProfileInstance.TwistLimit;
+	bTrackLimitedTwistTarget = ConstraintInstance.IsValidConstraintInstance() && Joints.Num() == 1
+		&& Joints[0].Axis == EMjcfJointAxis::Twist && Angular.TwistDrive.bEnablePositionDrive && Twist.TwistMotion == ACM_Limited
+		&& FMath::Abs(SpringTarget(Joints[0]) - Joints[0].Reference) + FMath::DegreesToRadians(Twist.TwistLimitDegrees) > MaxLimitedTwistError;
+	Angular.OrientationTarget = bTrackLimitedTwistTarget ? GetLimitedTwistTarget().Rotator()
+		: PoseAt([](const FMjcfImportedJoint& Joint) { return SpringTarget(Joint) - Joint.Reference; }).Rotator();
 
 	FPhysicsInterface::ExecuteOnUnbrokenConstraintReadWrite(ConstraintInstance.ConstraintHandle, [this](const FPhysicsConstraintHandle& Constraint)
 	{
 		FPhysicsInterface::UpdateLinearDrive_AssumesLocked(Constraint, ConstraintInstance.ProfileInstance.LinearDrive);
 		FPhysicsInterface::UpdateAngularDrive_AssumesLocked(Constraint, ConstraintInstance.ProfileInstance.AngularDrive);
 	});
-	SetComponentTickEnabled(bHasDirectForce);
+	SetComponentTickEnabled(bHasDirectForce || bTrackLimitedTwistTarget);
+}
+
+FQuat UMjcfJointComponent::GetLimitedTwistTarget() const
+{
+	// A MuJoCo position actuator works on the signed joint coordinate. On a limited hinge, the shorter quaternion path
+	// may point through a hard stop, e.g. when going from -1.6 to +1.6 rad. Move a temporary angular target along the
+	// signed path and restore the actual target once Chaos can reach it without wrapping.
+	const FMjcfImportedJoint& Joint = Joints[0];
+	const double Position = GetPosition(0);
+	const double Error = FMath::Clamp(SpringTarget(Joint) - Position, -MaxLimitedTwistError, MaxLimitedTwistError);
+	return FQuat(FVector::XAxisVector, -Joint.Direction * (Position - Joint.Reference + Error));
 }
 
 void UMjcfJointComponent::InitFriction()

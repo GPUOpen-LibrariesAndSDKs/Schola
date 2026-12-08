@@ -5,10 +5,16 @@
 #include "Components/MjcfActuatorComponent.h"
 #include "Components/MjcfBodyComponent.h"
 #include "Components/MjcfJointComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Blueprint.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "HAL/FileManager.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
@@ -16,6 +22,7 @@
 #include "ObjectTools.h"
 #include "Physics/MjcfConversion.h"
 #include "PhysicsEngine/PhysicsSettings.h"
+#include "RenderingThread.h"
 #include "Serialization/JsonSerializer.h"
 #include "StaticMeshCompiler.h"
 #include "Tests/AutomationCommon.h"
@@ -705,6 +712,29 @@ bool FMjcfPhysicsActuatorsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMjcfPhysicsWideHingeTest, "Schola.Mjcf.Physics.WideHinge", MjcfPhysicsTest::Flags)
+bool FMjcfPhysicsWideHingeTest::RunTest(const FString& Parameters)
+{
+	using namespace MjcfPhysicsTest;
+	FSimulation Simulation(*this, TEXT("wide_hinge.xml"));
+	if (!Simulation.IsValid() || !Simulation.GetJoint(TEXT("axle")))
+	{
+		return false;
+	}
+
+	// Each in-range endpoint is more than half a turn from the other. The shorter quaternion path runs through the stop.
+	Simulation.SetControl(TEXT("servo"), -1.6);
+	Simulation.Run(1.0);
+	TestEqual(TEXT("The servo reaches the lower end of the range"), Simulation.GetPosition(TEXT("axle")), -1.6, 0.02);
+	Simulation.SetControl(TEXT("servo"), 2.3);
+	Simulation.Run(1.0);
+	TestEqual(TEXT("The servo crosses the wide range in the positive direction"), Simulation.GetPosition(TEXT("axle")), 2.3, 0.02);
+	Simulation.SetControl(TEXT("servo"), -1.6);
+	Simulation.Run(1.0);
+	TestEqual(TEXT("The servo crosses the wide range in the negative direction"), Simulation.GetPosition(TEXT("axle")), -1.6, 0.02);
+	return true;
+}
+
 /** A test of a model the test doesn't know: the importer's warnings about it are reported without failing the test. */
 class FMjcfAnyModelTest : public FAutomationTestBase
 {
@@ -712,6 +742,329 @@ public:
 	using FAutomationTestBase::FAutomationTestBase;
 	virtual bool ElevateLogWarningsToErrors() override { return false; }
 };
+
+// Optional trajectory capture for the external MuJoCo comparison runner.
+IMPLEMENT_CUSTOM_SIMPLE_AUTOMATION_TEST(FMjcfTrajectoryCaptureTest, FMjcfAnyModelTest, "Schola.Mjcf.Benchmark.Capture", MjcfPhysicsTest::Flags)
+bool FMjcfTrajectoryCaptureTest::RunTest(const FString& Parameters)
+{
+	using namespace MjcfPhysicsTest;
+	const FString Manifest = FPlatformMisc::GetEnvironmentVariable(TEXT("SCHOLA_MJCF_BENCHMARK_MANIFEST"));
+	if (Manifest.IsEmpty())
+	{
+		AddInfo(TEXT("Set SCHOLA_MJCF_BENCHMARK_MANIFEST to capture trajectories"));
+		return true;
+	}
+	FString Text;
+	TSharedPtr<FJsonObject> Root;
+	if (!FFileHelper::LoadFileToString(Text, *Manifest)
+		|| !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+	{
+		AddError(FString::Printf(TEXT("Could not read benchmark manifest %s"), *Manifest));
+		return false;
+	}
+	const TArray<TSharedPtr<FJsonValue>>* Cases = nullptr;
+	FString Output;
+	if (!Root->TryGetArrayField(TEXT("cases"), Cases) || Cases->IsEmpty()
+		|| !Root->TryGetStringField(TEXT("output"), Output) || Output.IsEmpty())
+	{
+		AddError(TEXT("Benchmark manifest needs cases and an output path"));
+		return false;
+	}
+
+	const auto Quote = [](const FString& Value) { return TEXT("\"") + Value.Replace(TEXT("\""), TEXT("\"\"")) + TEXT("\""); };
+	FString Csv = TEXT("case,frame,gravity_z,kind,name,channel,unit,value\n");
+	FString PoseOutput;
+	const bool bCapturePoses = Root->TryGetStringField(TEXT("pose_output"), PoseOutput) && !PoseOutput.IsEmpty();
+	FString Poses = TEXT("case,frame,name,x,y,z,qw,qx,qy,qz\n");
+	bool bFinite = true;
+	for (const TSharedPtr<FJsonValue>& Item : *Cases)
+	{
+		const TSharedPtr<FJsonObject>* Case = nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* Commands = nullptr;
+		FString Name, Model;
+		int32 Frames = 0;
+		if (!Item->TryGetObject(Case) || !(*Case)->TryGetStringField(TEXT("name"), Name)
+			|| !(*Case)->TryGetStringField(TEXT("model"), Model) || FPaths::IsRelative(Model)
+			|| !(*Case)->TryGetNumberField(TEXT("frames"), Frames) || Frames < 1
+			|| !(*Case)->TryGetArrayField(TEXT("controls"), Commands))
+		{
+			AddError(TEXT("Invalid benchmark case"));
+			return false;
+		}
+		FSimulation Simulation(*this, Model);
+		if (!Simulation.IsValid())
+		{
+			return false;
+		}
+		UMjcfActuatorComponent* Actuators = Simulation.GetActor()->FindComponentByClass<UMjcfActuatorComponent>();
+		const TArray<FName> ActuatorNames = Actuators ? Actuators->GetActuatorNames() : TArray<FName>();
+		TMap<int32, TArray<TPair<FName, double>>> Schedule;
+		for (const TSharedPtr<FJsonValue>& ItemCommand : *Commands)
+		{
+			const TSharedPtr<FJsonObject>* Command = nullptr;
+			FString Actuator;
+			int32 Frame = 0;
+			double Value = 0;
+			if (!ItemCommand->TryGetObject(Command) || !(*Command)->TryGetStringField(TEXT("name"), Actuator)
+				|| !ActuatorNames.Contains(FName(*Actuator))
+				|| !(*Command)->TryGetNumberField(TEXT("frame"), Frame) || Frame < 0 || Frame >= Frames
+				|| !(*Command)->TryGetNumberField(TEXT("value"), Value) || !FMath::IsFinite(Value))
+			{
+				AddError(FString::Printf(TEXT("Invalid or unimported control in case %s: %s"), *Name, *Actuator));
+				return false;
+			}
+			Schedule.FindOrAdd(Frame).Emplace(FName(*Actuator), Value);
+		}
+
+		const TInlineComponentArray<UMjcfBodyComponent*> Bodies(Simulation.GetActor());
+		const TInlineComponentArray<UMjcfJointComponent*> Constraints(Simulation.GetActor());
+		const FString CaseName = Quote(Name);
+		const double GravityZ = -Simulation.GetGravity();
+		for (int32 Frame = 0; Frame <= Frames; ++Frame)
+		{
+			const FString Prefix = FString::Printf(TEXT("%s,%d,%.17g,"), *CaseName, Frame, GravityZ);
+			const auto Sample = [&](const TCHAR* Kind, const FString& Label, const TCHAR* Channel, const TCHAR* Unit, double Value)
+			{
+				bFinite &= FMath::IsFinite(Value);
+				Csv += FString::Printf(TEXT("%s%s,%s,%s,%s,%.17g\n"), *Prefix, Kind, *Quote(Label), Channel, Unit, Value);
+			};
+			for (const UMjcfBodyComponent* Body : Bodies)
+			{
+				if (Body->BodyName.IsEmpty())
+				{
+					continue;
+				}
+				const FVector Point = FMjcfConversion::ConvertPosition(Body->GetComponentLocation())
+					/ FMath::Square(FMjcfConversion::CentimetersPerMeter);
+				Sample(TEXT("body"), Body->BodyName, TEXT("x"), TEXT("m"), Point.X);
+				Sample(TEXT("body"), Body->BodyName, TEXT("y"), TEXT("m"), Point.Y);
+				Sample(TEXT("body"), Body->BodyName, TEXT("z"), TEXT("m"), Point.Z);
+				if (bCapturePoses)
+				{
+					const FQuat Rotation = FMjcfConversion::ConvertRotation(Body->GetComponentQuat());
+					bFinite &= !Rotation.ContainsNaN();
+					Poses += FString::Printf(TEXT("%s,%d,%s,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g\n"),
+						*CaseName, Frame, *Quote(Body->BodyName), Point.X, Point.Y, Point.Z, Rotation.W, Rotation.X, Rotation.Y, Rotation.Z);
+				}
+			}
+			for (const UMjcfJointComponent* Constraint : Constraints)
+			{
+				for (int32 Index = 0; Index < Constraint->Joints.Num(); ++Index)
+				{
+					const FMjcfImportedJoint& Joint = Constraint->Joints[Index];
+					if (Joint.Axis == EMjcfJointAxis::Ball || Joint.Name.IsNone())
+					{
+						continue;
+					}
+					const bool bSlide = Joint.Axis <= EMjcfJointAxis::LinearZ;
+					Sample(TEXT("joint"), Joint.Name.ToString(), TEXT("position"), bSlide ? TEXT("m") : TEXT("rad"), Constraint->GetPosition(Index));
+					Sample(TEXT("joint"), Joint.Name.ToString(), TEXT("velocity"), bSlide ? TEXT("m/s") : TEXT("rad/s"), Constraint->GetVelocity(Index));
+				}
+			}
+			if (const auto* Updates = Schedule.Find(Frame))
+			{
+				for (const auto& Update : *Updates)
+				{
+					Actuators->SetControl(Update.Key, Update.Value);
+				}
+			}
+			if (Frame < Frames)
+			{
+				Simulation.Run(FrameTime);
+			}
+		}
+		AddInfo(FString::Printf(TEXT("Captured %s at %d frames"), *Name, Frames + 1));
+	}
+	if (!bFinite || !FFileHelper::SaveStringToFile(Csv, *Output, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+		|| (bCapturePoses && !FFileHelper::SaveStringToFile(Poses, *PoseOutput, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)))
+	{
+		AddError(TEXT("Benchmark produced non-finite data or could not save its capture"));
+		return false;
+	}
+	return true;
+}
+
+// Render previously captured poses through Unreal's renderer, without resimulating physics.
+IMPLEMENT_CUSTOM_SIMPLE_AUTOMATION_TEST(FMjcfNativeReplayTest, FMjcfAnyModelTest, "Schola.Mjcf.Benchmark.NativeReplay", MjcfPhysicsTest::Flags)
+bool FMjcfNativeReplayTest::RunTest(const FString& Parameters)
+{
+	using namespace MjcfPhysicsTest;
+	const FString Manifest = FPlatformMisc::GetEnvironmentVariable(TEXT("SCHOLA_MJCF_REPLAY_MANIFEST"));
+	if (Manifest.IsEmpty())
+	{
+		AddInfo(TEXT("Set SCHOLA_MJCF_REPLAY_MANIFEST to render a native replay"));
+		return true;
+	}
+	const auto LoadJson = [](const FString& File)
+	{
+		FString Text;
+		TSharedPtr<FJsonObject> Root;
+		if (!FFileHelper::LoadFileToString(Text, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root))
+		{
+			Root.Reset();
+		}
+		return Root;
+	};
+	const auto Root = LoadJson(Manifest);
+	const TArray<TSharedPtr<FJsonValue>>* Cases = nullptr;
+	if (!Root || !Root->TryGetArrayField(TEXT("cases"), Cases) || Cases->IsEmpty())
+	{
+		AddError(TEXT("Native replay manifest has no cases"));
+		return false;
+	}
+	for (const auto& Item : *Cases)
+	{
+		const FString File = Item->AsString();
+		const auto Replay = LoadJson(File);
+		const TArray<TSharedPtr<FJsonValue>>* Names = nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* Frames = nullptr;
+		FString Model, Output;
+		int32 Width = 0, Height = 0;
+		if (!Replay || !Replay->TryGetStringField(TEXT("model"), Model) || !Replay->TryGetStringField(TEXT("output"), Output)
+			|| !Replay->TryGetArrayField(TEXT("bodies"), Names) || !Replay->TryGetArrayField(TEXT("frames"), Frames)
+			|| !Replay->TryGetNumberField(TEXT("width"), Width) || !Replay->TryGetNumberField(TEXT("height"), Height)
+			|| Frames->IsEmpty() || Width < 1 || Height < 1 || Width > 4096 || Height > 4096)
+		{
+			AddError(FString::Printf(TEXT("Invalid native replay case: %s"), *File));
+			return false;
+		}
+		FSimulation Simulation(*this, Model);
+		if (!Simulation.IsValid())
+		{
+			return false;
+		}
+		AActor* Actor = Simulation.GetActor();
+		UWorld* World = Actor->GetWorld();
+		TMap<FString, UMjcfBodyComponent*> ByName;
+		for (UMjcfBodyComponent* Body : TInlineComponentArray<UMjcfBodyComponent*>(Actor))
+		{
+			Body->SetSimulatePhysics(false);
+			Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Body->SetComponentTickEnabled(false);
+			if (!Body->BodyName.IsEmpty())
+			{
+				ByName.Add(Body->BodyName, Body);
+			}
+		}
+		// Captured poses are in world space. Apply attachment parents before their children.
+		struct FBody
+		{
+			UMjcfBodyComponent* Body;
+			int32 Index, Depth;
+		};
+		TArray<FBody> Bodies;
+		for (int32 Index = 0; Index < Names->Num(); ++Index)
+		{
+			UMjcfBodyComponent* Body = ByName.FindRef((*Names)[Index]->AsString());
+			if (!Body)
+			{
+				AddError(FString::Printf(TEXT("An Unreal replay body was not imported: %s"), *(*Names)[Index]->AsString()));
+				return false;
+			}
+			int32 Depth = 0;
+			for (const USceneComponent* Parent = Body->GetAttachParent(); Parent; Parent = Parent->GetAttachParent())
+			{
+				++Depth;
+			}
+			Bodies.Add({ Body, Index, Depth });
+		}
+		Bodies.Sort([](const FBody& A, const FBody& B) { return A.Depth < B.Depth; });
+		const auto AddLight = [World](FRotator Direction, FColor Color, float Intensity, bool bShadows)
+		{
+			ADirectionalLight* Light = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, Direction);
+			if (Light)
+			{
+				UDirectionalLightComponent* Component = CastChecked<UDirectionalLightComponent>(Light->GetLightComponent());
+				Component->SetMobility(EComponentMobility::Movable);
+				Component->SetLightColor(Color);
+				Component->SetIntensity(Intensity);
+				Component->SetCastShadows(bShadows);
+				Light->SetActorRotation(Direction);
+			}
+		};
+		AddLight(FRotator(-52, -44, 0), FColor(255, 242, 226), 3.8f, true);
+		AddLight(FRotator(-22, 126, 0), FColor(191, 215, 255), 1.65f, false);
+
+		ASceneCapture2D* Camera = World->SpawnActor<ASceneCapture2D>();
+		if (!Camera)
+		{
+			AddError(TEXT("Could not spawn Unreal scene capture"));
+			return false;
+		}
+		USceneCaptureComponent2D* Capture = Camera->GetCaptureComponent2D();
+		UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(Camera);
+		Target->ClearColor = FLinearColor(0.026f, 0.035f, 0.05f);
+		Target->InitCustomFormat(Width, Height, PF_B8G8R8A8, false);
+		Target->UpdateResourceImmediate(true);
+		Capture->TextureTarget = Target;
+		Capture->CaptureSource = SCS_FinalColorLDR;
+		Capture->bCaptureEveryFrame = false;
+		Capture->bCaptureOnMovement = false;
+		Capture->ShowFlags.SetEyeAdaptation(false);
+		Capture->ShowFlags.SetTemporalAA(false);
+		Capture->ShowFlags.SetMotionBlur(false);
+		Capture->PostProcessSettings.bOverride_DynamicGlobalIlluminationMethod = true;
+		Capture->PostProcessSettings.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
+
+		TUniquePtr<FArchive> Writer(IFileManager::Get().CreateFileWriter(*Output));
+		if (!Writer)
+		{
+			AddError(FString::Printf(TEXT("Could not open native replay output %s"), *Output));
+			return false;
+		}
+		TArray<FColor> Pixels;
+		bool bVisible = false;
+		for (const auto& Frame : *Frames)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+			constexpr int32 CameraFields = 10;
+			constexpr int32 PoseFields = 7;
+			if (!Frame->TryGetArray(Values) || Values->Num() != CameraFields + Bodies.Num() * PoseFields)
+			{
+				AddError(TEXT("Native replay frame has incorrect camera or body field count"));
+				return false;
+			}
+			const auto Number = [Values](int32 Index) { return (*Values)[Index]->AsNumber(); };
+			const auto Vector = [&Number](int32 Index) { return FVector(Number(Index), Number(Index + 1), Number(Index + 2)); };
+			for (const FBody& Body : Bodies)
+			{
+				const int32 Offset = CameraFields + Body.Index * PoseFields;
+				const FVector Location = FMjcfConversion::ConvertPosition(Vector(Offset));
+				const FQuat Rotation(Number(Offset + 4), Number(Offset + 5), Number(Offset + 6), Number(Offset + 3));
+				Body.Body->SetWorldLocationAndRotation(Location, FMjcfConversion::ConvertRotation(Rotation), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+			Camera->SetActorLocationAndRotation(FMjcfConversion::ConvertPosition(Vector(0)),
+				FRotationMatrix::MakeFromXZ(FMjcfConversion::ConvertDirection(Vector(3)), FMjcfConversion::ConvertDirection(Vector(6))).Rotator());
+			Capture->FOVAngle = Number(9);
+			World->SendAllEndOfFrameUpdates();
+			Capture->CaptureScene();
+			FReadSurfaceDataFlags ReadFlags(RCM_UNorm);
+			ReadFlags.SetLinearToGamma(false);
+			if (!Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels, ReadFlags) || Pixels.Num() != Width * Height)
+			{
+				AddError(TEXT("Failed reading pixels from the Unreal renderer; do not use -nullrhi"));
+				return false;
+			}
+			if (!bVisible && !Pixels.IsEmpty())
+			{
+				const FColor First = Pixels[0];
+				bVisible = Pixels.ContainsByPredicate([First](const FColor& Pixel)
+				{
+					return FMath::Abs(int32(Pixel.R) - First.R) > 20 || FMath::Abs(int32(Pixel.G) - First.G) > 20
+						|| FMath::Abs(int32(Pixel.B) - First.B) > 20;
+				});
+			}
+			Writer->Serialize(Pixels.GetData(), Pixels.Num() * sizeof(FColor)); // BGRA8 on Windows.
+		}
+		if (!Writer->Close() || !bVisible)
+		{
+			AddError(FString::Printf(TEXT("Native replay %s failed to write or rendered blank frames"), *File));
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("Rendered %d native Unreal frames to %s"), Frames->Num(), *Output));
+	}
+	return true;
+}
 
 /**
  * Simulates the model named by SCHOLA_MJCF_PHYSICS_MODEL, such as a RoboCasa kitchen export, and reports what it has

@@ -85,6 +85,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "MuJoCo")
 	double GetControl(FName ActuatorName) const;
 
+	/** Enables or disables actuator forces without changing the controls or the joints' passive properties. */
+	void SetActuationEnabled(bool bEnabled);
+
 	virtual void BeginPlay() override;
 
 private:
@@ -102,4 +105,5 @@ private:
 	void UpdateJoint(int32 Index);
 
 	TArray<FState> States;
+	bool bActuationEnabled = true;
 };

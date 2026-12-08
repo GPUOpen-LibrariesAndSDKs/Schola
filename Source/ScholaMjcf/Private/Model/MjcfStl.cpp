@@ -67,18 +67,25 @@ namespace
 
 TArray<FVector3f> FMjcfTriangleMesh::ComputeCornerNormals(float CreaseAngleDegrees) const
 {
+	// Face normals are area-weighted and the vertices are still in file units (often meters).
+	// An absolute squared-length tolerance would discard even healthy triangles on small parts.
+	const auto NormalizeArea = [](const FVector3d& Normal)
+	{
+		const double Length = Normal.Size();
+		return Length > 0 ? Normal / Length : FVector3d::ZeroVector;
+	};
 	const int32 Triangles = NumTriangles();
-	TArray<FVector3f> AreaNormals;
-	TArray<FVector3f> UnitNormals;
+	TArray<FVector3d> AreaNormals;
+	TArray<FVector3d> UnitNormals;
 	AreaNormals.Reserve(Triangles);
 	UnitNormals.Reserve(Triangles);
 	for (int32 Triangle = 0; Triangle < Triangles; ++Triangle)
 	{
-		const FVector3f& A = Positions[Indices[3 * Triangle]];
-		const FVector3f& B = Positions[Indices[3 * Triangle + 1]];
-		const FVector3f& C = Positions[Indices[3 * Triangle + 2]];
-		AreaNormals.Add(FVector3f::CrossProduct(B - A, C - A));
-		UnitNormals.Add(AreaNormals.Last().GetSafeNormal());
+		const FVector3d A(Positions[Indices[3 * Triangle]]);
+		const FVector3d B(Positions[Indices[3 * Triangle + 1]]);
+		const FVector3d C(Positions[Indices[3 * Triangle + 2]]);
+		AreaNormals.Add(FVector3d::CrossProduct(B - A, C - A));
+		UnitNormals.Add(NormalizeArea(AreaNormals.Last()));
 	}
 
 	// The triangles around each position, as ranges of TrianglesAt.
@@ -107,7 +114,7 @@ TArray<FVector3f> FMjcfTriangleMesh::ComputeCornerNormals(float CreaseAngleDegre
 	{
 		const int32 Triangle = Corner / 3;
 		const int32 Position = Indices[Corner];
-		FVector3f Sum = FVector3f::ZeroVector;
+		FVector3d Sum = FVector3d::ZeroVector;
 		for (int32 Around = FirstAt[Position]; Around < FirstAt[Position + 1]; ++Around)
 		{
 			const int32 Other = TrianglesAt[Around];
@@ -116,7 +123,7 @@ TArray<FVector3f> FMjcfTriangleMesh::ComputeCornerNormals(float CreaseAngleDegre
 				Sum += AreaNormals[Other];
 			}
 		}
-		const FVector3f Normal = Sum.GetSafeNormal();
+		const FVector3f Normal(NormalizeArea(Sum));
 		Normals[Corner] = Normal.IsZero() ? FVector3f::UnitZ() : Normal;
 	}
 	return Normals;

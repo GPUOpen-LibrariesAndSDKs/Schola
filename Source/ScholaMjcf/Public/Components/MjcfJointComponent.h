@@ -131,6 +131,9 @@ private:
 	/** Sets the constraint's drives from the joints' springs, damping, and actuators. */
 	void UpdateDrives();
 
+	/** Orientation target for a limited twist with a potentially ambiguous quaternion error. */
+	FQuat GetLimitedTwistTarget() const;
+
 	/** Creates the second constraint that holds the joints still until something overcomes their dry friction. */
 	void InitFriction();
 
@@ -179,6 +182,8 @@ private:
 	 * body's frame is at the pose in the MJCF file. Joint positions are measured from it.
 	 */
 	FTransform FileFrame2;
+
+	bool bTrackLimitedTwistTarget = false;
 
 	/** An unlimited constraint between the same bodies whose only effect is the joints' dry friction. */
 	FConstraintInstance FrictionConstraint;

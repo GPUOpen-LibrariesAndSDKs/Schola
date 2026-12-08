@@ -32,13 +32,28 @@ void UMjcfActuatorComponent::SetControl(FName ActuatorName, double Value)
 	const FMjcfImportedActuator& Actuator = Actuators[Index];
 	States[Index].Control = Actuator.bControlLimited ? FMath::Clamp(Value, Actuator.ControlRange.X, Actuator.ControlRange.Y) : Value;
 	States[Index].bControlled = true;
-	UpdateJoint(Index);
+	if (bActuationEnabled)
+	{
+		UpdateJoint(Index);
+	}
 }
 
 double UMjcfActuatorComponent::GetControl(FName ActuatorName) const
 {
 	const int32 Index = Actuators.IndexOfByPredicate([ActuatorName](const FMjcfImportedActuator& Actuator) { return Actuator.Name == ActuatorName; });
 	return States.IsValidIndex(Index) ? States[Index].Control : 0;
+}
+
+void UMjcfActuatorComponent::SetActuationEnabled(bool bEnabled)
+{
+	if (bActuationEnabled != bEnabled)
+	{
+		bActuationEnabled = bEnabled;
+		for (int32 Index = 0; Index < States.Num(); ++Index)
+		{
+			UpdateJoint(Index);
+		}
+	}
 }
 
 void UMjcfActuatorComponent::BeginPlay()
@@ -92,6 +107,11 @@ void UMjcfActuatorComponent::UpdateJoint(int32 Index)
 		return;
 	}
 	const int32 JointIndex = States[Index].JointIndex;
+	if (!bActuationEnabled)
+	{
+		Joint->SetActuation(JointIndex, 0, 0, 0, 0);
+		return;
+	}
 	const FMjcfImportedJoint& JointSettings = Joint->Joints[JointIndex];
 
 	// In joint terms, each actuator is a spring, a damper, and a constant force. See FMjcfImportedActuator.

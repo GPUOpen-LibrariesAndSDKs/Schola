@@ -1,0 +1,123 @@
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: New Godot release tag for the current main commit, godot-v<major>.<minor>.<patch>, for example godot-v1.0.0
+        required: true
+        type: string
+      title:
+        description: Release title (defaults to the tag)
+        required: false
+        type: string
+      dry_run:
+        description: Build and check everything, but create no tag or release
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check out release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # Fail before the package build, not after it.
+      - name: Check branch and tag
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Run this workflow from main."
+            exit 1
+          fi
+          state=$(bash .github/scripts/release-tag.sh "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA")
+          echo "Tag $TAG is $state; it will point to $GITHUB_SHA."
+
+  packages:
+    needs: guard
+    uses: ./.github/workflows/godot-packages.yml
+
+  release:
+    needs: packages
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      TITLE: ${{ inputs.title }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Check out release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Download validated packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: schola-plugin-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish packages
+        run: |
+          set -euo pipefail
+          TARGET=$GITHUB_SHA
+          assets=(
+            release-assets/Schola-Godot-windows-x86_64.zip
+            release-assets/Schola-Godot-linux-x86_64.zip
+            release-assets/Schola-Godot-macos-arm64.zip
+          )
+          for asset in "${assets[@]}"; do
+            [[ -s "$asset" ]] || { echo "Missing package: $asset"; exit 1; }
+          done
+
+          # Check again: the tag may have changed while the packages built.
+          state=$(bash .github/scripts/release-tag.sh "$GITHUB_REPOSITORY" "$TAG" "$TARGET")
+          if [[ "$DRY_RUN" == true ]]; then
+            {
+              echo "Dry run: tag $TAG is $state and would point to $TARGET."
+              echo "Packages that would be published:"
+              for asset in "${assets[@]}"; do echo "- ${asset##*/} ($(stat -c %s "$asset") bytes)"; done
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          repo="repos/$GITHUB_REPOSITORY"
+          if [[ "$state" == absent ]]; then
+            gh api --method POST "$repo/git/refs" -f ref="refs/tags/$TAG" -f sha="$TARGET" --silent
+          fi
+
+          # A rerun uploads only the packages a failed run left missing.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            uploaded=$(gh api "$repo/releases/tags/$TAG" \
+              --jq '.assets[] | select(.state == "uploaded" and .size > 0) | .name')
+            for asset in "${assets[@]}"; do
+              if ! grep -Fxq -- "${asset##*/}" <<< "$uploaded"; then
+                gh release upload "$TAG" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+              fi
+            done
+          else
+            # --latest=false keeps the Unreal plugin's release as the repository's Latest.
+            gh release create "$TAG" "${assets[@]}" --verify-tag --latest=false --repo "$GITHUB_REPOSITORY" \
+              --title "${TITLE:-$TAG}" \
+              --notes "Schola for Godot packages built and load-tested at commit $TARGET. Each ZIP's BUILD.txt lists its platform and contents; INSTALL.md explains setup. Every package includes the runtime and editor addon, the training addon, and the Schola Python wheel. The macOS arm64 package needs macOS 14 or newer and is not notarized; clear its quarantine flag as described in INSTALL.md."
+          fi
+          echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

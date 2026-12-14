@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/respawn/respawn_environment.gd" id="1"]
+
+[node name="Respawn" type="Node"]
+
+[node name="ScholaTrainingConnector" type="ScholaTrainingConnector" parent="."]
+
+[node name="Environment" type="ScholaEnvironment" parent="."]
+script = ExtResource("1")

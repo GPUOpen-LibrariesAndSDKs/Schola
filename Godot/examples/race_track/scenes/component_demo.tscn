@@ -1,0 +1,23 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://examples/race_track/scenes/race_track.tscn" id="1_race_track"]
+[ext_resource type="Script" path="res://examples/race_track/scripts/race_track_environment.gd" id="2_environment"]
+[ext_resource type="PackedScene" path="res://examples/race_track/scenes/car.tscn" id="3_car"]
+
+[ext_resource type="Script" path="res://examples/race_track/scripts/component_demo.gd" id="4_demo"]
+
+[node name="RaceTrackTrain" type="Node3D"]
+
+script = ExtResource("4_demo")
+
+[node name="RaceTrack" parent="." instance=ExtResource("1_race_track")]
+
+[node name="RaceTrackEnvironment" type="ScholaEnvironment" parent="."]
+script = ExtResource("2_environment")
+maximum_steps = 0
+terminate_off_track = false
+terminate_on_tilt = false
+
+[node name="Car" parent="RaceTrackEnvironment" instance=ExtResource("3_car")]
+
+[node name="TrainingHost" type="ScholaTrainingHost" parent="."]

@@ -37,8 +37,9 @@ class UBTCommand:
 
     ubt_path: Path | str  # Path to the Unreal Build Tool executable
     project_file: Path | str  # Path to the .uproject file
-    target_platform: str | None = (
-        get_unreal_platform()
+    # Resolved per command so importing this module works on every host.
+    target_platform: str | None = field(
+        default_factory=get_unreal_platform
     )  # Target platform (e.g., Win64, Linux)
     should_package: bool = True  # Whether to package the build
     should_clean: bool = False  # Whether to clean before building

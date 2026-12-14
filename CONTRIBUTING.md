@@ -9,7 +9,7 @@ For installation, engine versions, and dependency extras, see the [README](READM
 - **Bug reports** — Use the [bug report](.github/ISSUE_TEMPLATE/bug_report.yml) template and include reproduction steps and system information when you can.
 - **Features and improvements** — Use the [feature or improvement](.github/ISSUE_TEMPLATE/feature_request.yml) template. You do not need to frame every idea as fixing a specific problem.
 - **Pull requests** — Code, tests, and documentation fixes are welcome via PR. Fill out the [pull request template](.github/pull_request_template.md) when you open a PR.
-- **Documentation** — User-facing changes should update the README and/or Sphinx guides under `Docs/Sphinx/` as appropriate.
+- **Documentation** — User-facing changes should update the README and/or Sphinx guides under `Docs/Sphinx/` as appropriate. Godot changes should update [`Godot/README.md`](Godot/README.md) or the guides under `Godot/docs/`.
 
 Discuss larger changes in an issue first if you are unsure about direction or scope; that helps avoid rework. For questions that are not a good fit for a public GitHub issue, contact the Schola team at [schola@amd.com](mailto:schola@amd.com).
 
@@ -26,6 +26,10 @@ Discuss larger changes in an issue first if you are unsure about direction or sc
 4. Recompile your Unreal project after adding or updating native plugin code.
 
 Optional extras (`sb3`, `rllib`, `minari`, `docs`) are described in the README and in `Resources/python/pyproject.toml`.
+
+### Godot
+
+The Godot port under `Godot/` does not need Unreal Engine. Clone with `--recurse-submodules` (or run `git submodule update --init --recursive`) for the pinned `godot-cpp` and Catch2 submodules, fetch the Git LFS packages, install the pinned Godot, C++, Python, and SCons versions, and build with the commands in the [Godot guide](Godot/README.md#build-and-run). Format Godot C++ with clang-format 17 before pushing, as described in [Format C++ code](Godot/README.md#format-c-code).
 
 ## Pull request workflow
 
@@ -78,6 +82,14 @@ Use the imperative mood in the subject line (“add feature”, not “added fea
 
 Place new automation tests under `Source/<Module>/Private/Test/` as `*Test.cpp` files using `IMPLEMENT_SIMPLE_AUTOMATION_TEST`.
 
+### Godot C++ and GDScript
+
+- Follow the conventions and module boundaries in the [Godot development contract](Godot/docs/development_contract.md).
+- Format Godot C++ with clang-format 17 and [`Godot/.clang-format`](Godot/.clang-format), and follow [`Godot/.editorconfig`](Godot/.editorconfig). CI rejects unformatted files.
+- Use Doxygen-style comments (`/** ... */`) for non-obvious APIs, as in the Unreal plugin.
+
+Place engine-independent C++ unit tests under `Godot/tests/unit/` and Godot scene, binding, and extension integration tests under `Godot/tests/integration/`.
+
 ### Python
 
 - Format with [Black](https://black.readthedocs.io/). Run Black locally before pushing.
@@ -89,7 +101,7 @@ Place new automation tests under `Source/<Module>/Private/Test/` as `*Test.cpp` 
 New source files should include the standard AMD copyright notice at the top, matching neighboring files:
 
 - C++: `// Copyright (c) <year> Advanced Micro Devices, Inc. All Rights Reserved.`
-- Python: `# Copyright (c) <year> Advanced Micro Devices, Inc. All Rights Reserved.`
+- Python, SCons, and GDScript: `# Copyright (c) <year> Advanced Micro Devices, Inc. All Rights Reserved.`
 
 
 ### Protocol buffers and generated code
@@ -101,6 +113,8 @@ schola compile-proto
 ```
 
 Do not hand-edit generated `schola/generated` Python modules beyond what is done in the compile-proto script.
+
+`schola compile-proto` does not generate the Godot bindings. SCons generates those from the same `Proto/` directory after `python Godot/tools/setup_grpc.py` installs the pinned gRPC package. `Proto/` is the single wire contract for both engines; do not create a Godot-specific copy. See the [Godot development contract](Godot/docs/development_contract.md#protocol-buffer-generation).
 
 ## Testing
 Schola includes unit tests for both Python and C++ source. The primary workflow is **pytest**, including for C++ Unreal automation tests. Python tests live under `/Test`. C++ tests are **Unreal automation tests** in `Source/<Module>/Private/Test` (files named `*Test.cpp` using `IMPLEMENT_SIMPLE_AUTOMATION_TEST`). The same tests can be run from the Unreal editor via the standard workflow for running Unreal Automation Tests.
@@ -173,6 +187,17 @@ Per-batch binary `.cov` files may appear under `batch_*` subfolders before the m
 
 **Note:** `pytest-cov` in `pyproject.toml` is for **Python** coverage. Schola C++ coverage is separate and controlled by the `schola_cpp_coverage_*` options above.
 
+### Godot tests
+
+The Godot port uses Catch2 for engine-independent C++ tests and GdUnit4 for tests that run inside Godot. Build and run the Catch2 suites from the repository root (Linux shown; see the [Godot guide](Godot/README.md) for Windows and macOS):
+
+```bash
+scons -C Godot unit_tests platform=linux target=template_debug -j"$(nproc)"
+./Godot/build/tests/schola_core_tests
+```
+
+Install the pinned GdUnit4 release and run `Godot/tests/integration/` headlessly with the commands in the Godot guide. CI runs every Godot suite on Windows and builds and load-tests the Windows, Linux, and macOS packages. The [verification guide](Godot/docs/verification.md) covers real-trainer checks.
+
 ## Documentation
 
 User-facing documentation is built with Doxygen, Sphinx, and Breathe:
@@ -186,6 +211,8 @@ Update Sphinx sources under `Docs/Sphinx/` when behavior or CLI options change.
 ## Building third-party dependencies
 
 Schola ships prebuilt third-party libraries under `Source/ThirdParty`. Rebuild them only if you hit setup issues, using `Resources/Build/windows_dependencies.bat` or `Resources/Build/linux_dependencies.sh` as described in the README. Don't commit updated third party dependencies unless part of a specific commit to update these dependencies.
+
+Godot dependencies use the versions and acquisition methods recorded in `Godot/dependencies.lock.json`, `.gitmodules`, and the committed packages under `Godot/vendor/`, which record their provenance and checksums. Rebuilding the gRPC package is a separate workflow, not a routine PR step.
 
 ## License
 

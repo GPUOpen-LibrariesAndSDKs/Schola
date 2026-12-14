@@ -17,6 +17,18 @@
 
 The Schola project is an effort to build a toolkit/plugin for controlling Objects in Unreal with Reinforcement Learning. It provides tools to help the user create Environments, define Agents, connect to python based RL Frameworks (e.g. Gym, RLlib or Stable Baselines 3), and power NPCs with RL during games.
 
+## Schola for Godot
+
+Schola also runs in Godot 4.7. The Godot port lives in [`Godot/`](Godot/README.md) as C++ GDExtensions and uses the same gRPC protocol and Python package as the Unreal plugin, so the same Stable-Baselines3 and RLlib workflows train agents in either engine. It provides:
+
+- `ScholaEnvironment` and `ScholaAgent` nodes, configured in the Inspector or in code
+- ray, camera, path and velocity sensors, and movement, rotation, teleport and vehicle actuators
+- training one or many agents, with observation stacking and camera observations
+- ONNX policies that run in the game with ONNX Runtime, without Python
+- Inspector warnings, a Schola dock and an episode monitor
+
+Start with the [Godot guide](Godot/README.md) to install the plugin or build it from source, and the [RaceTrack example](Godot/examples/race_track/README.md) for the full train, export and play loop. The rest of this README covers the Unreal plugin.
+
 ## Getting Started
 
 ### Install Unreal Engine

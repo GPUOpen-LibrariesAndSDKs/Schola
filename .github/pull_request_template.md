@@ -35,9 +35,16 @@
 - [ ] Ran relevant automation tests (editor or pytest on Windows; see CONTRIBUTING.md)
 - [ ] Not applicable
 
+### Godot (`Godot`)
+
+- [ ] Ran clang-format 17 on changed C++ files
+- [ ] Built the relevant GDExtension target
+- [ ] Ran relevant Catch2 and/or GdUnit4 tests
+- [ ] Not applicable
+
 ## Checklist
 
-- [ ] Code follows project style (Unreal coding standard for C++; [Black](https://black.readthedocs.io/) for Python)
+- [ ] Code follows project style (Unreal coding standard for Unreal C++; `Godot/docs/development_contract.md` for Godot; [Black](https://black.readthedocs.io/) for Python)
 - [ ] Comments / docstrings added or updated where behavior is non-obvious
 - [ ] README or Sphinx docs updated if user-facing behavior changed
 - [ ] No unrelated changes included in this PR

@@ -1,0 +1,94 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="PackedScene" path="res://examples/race_track/scenes/race_track.tscn" id="1_race_track"]
+[ext_resource type="PackedScene" path="res://examples/race_track/scenes/car.tscn" id="2_car"]
+[ext_resource type="PackedScene" path="res://examples/race_track/scenes/action_display.tscn" id="3_display"]
+[ext_resource type="Script" path="res://examples/race_track/scripts/model_switcher.gd" id="4_switcher"]
+[ext_resource type="Script" path="res://examples/race_track/scripts/obstacle_dropper.gd" id="5_dropper"]
+[ext_resource type="Script" path="res://examples/race_track/scripts/car_spawner.gd" id="6_spawner"]
+[ext_resource type="Script" path="res://examples/race_track/scripts/manual_driver.gd" id="7_manual"]
+
+[sub_resource type="ScholaOnnxPolicy" id="ScholaOnnxPolicy_race_track"]
+model_path = "res://examples/race_track/policies/race_track.onnx"
+
+[sub_resource type="ScholaOnnxPolicy" id="ScholaOnnxPolicy_untrained"]
+model_path = "res://examples/race_track/policies/race_track_untrained.onnx"
+
+[sub_resource type="ScholaOnnxPolicy" id="ScholaOnnxPolicy_350k_steps"]
+model_path = "res://examples/race_track/policies/race_track_350k_steps.onnx"
+
+[sub_resource type="ScholaOnnxPolicy" id="ScholaOnnxPolicy_650k_steps"]
+model_path = "res://examples/race_track/policies/race_track_650k_steps.onnx"
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_manual"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0, 0, 0, 0.6)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="RaceTrackInference" type="Node3D"]
+
+[node name="RaceTrack" parent="." instance=ExtResource("1_race_track")]
+
+[node name="Car" parent="." instance=ExtResource("2_car")]
+
+[node name="InferenceStepper" type="ScholaInferenceStepper" parent="."]
+policy = SubResource("ScholaOnnxPolicy_race_track")
+agents = Array[NodePath]([NodePath("../Car/Agent")])
+
+[node name="UntrainedStepper" type="ScholaInferenceStepper" parent="."]
+policy = SubResource("ScholaOnnxPolicy_untrained")
+agents = Array[NodePath]([NodePath("../Car/Agent")])
+enabled = false
+
+[node name="EarlyStepper" type="ScholaInferenceStepper" parent="."]
+policy = SubResource("ScholaOnnxPolicy_350k_steps")
+agents = Array[NodePath]([NodePath("../Car/Agent")])
+enabled = false
+
+[node name="PartlyTrainedStepper" type="ScholaInferenceStepper" parent="."]
+policy = SubResource("ScholaOnnxPolicy_650k_steps")
+agents = Array[NodePath]([NodePath("../Car/Agent")])
+enabled = false
+
+[node name="ActionDisplay" parent="." instance=ExtResource("3_display")]
+controls_path = NodePath("../Car/Agent/Controls")
+
+[node name="ModelSwitcher" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+script = ExtResource("4_switcher")
+stepper_paths = Array[NodePath]([NodePath("../UntrainedStepper"), NodePath("../EarlyStepper"), NodePath("../PartlyTrainedStepper"), NodePath("../InferenceStepper")])
+names = PackedStringArray("UNTRAINED", "350,000 TRAINING STEPS", "650,000 TRAINING STEPS", "800,000 TRAINING STEPS")
+agent_path = NodePath("../Car/Agent")
+selected = 3
+
+[node name="ObstacleDropper" type="Node" parent="."]
+script = ExtResource("5_dropper")
+agent_path = NodePath("../Car/Agent")
+
+[node name="CarSpawner" type="Node" parent="."]
+script = ExtResource("6_spawner")
+car_scene = ExtResource("2_car")
+agent_path = NodePath("../Car/Agent")
+stepper_paths = Array[NodePath]([NodePath("../InferenceStepper"), NodePath("../UntrainedStepper"), NodePath("../EarlyStepper"), NodePath("../PartlyTrainedStepper")])
+
+[node name="ManualDriver" type="Label" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -16.0
+offset_top = 16.0
+offset_right = -16.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_manual")
+text = "MANUAL DRIVING"
+script = ExtResource("7_manual")
+agent_path = NodePath("../Car/Agent")
+stepper_paths = Array[NodePath]([NodePath("../InferenceStepper"), NodePath("../UntrainedStepper"), NodePath("../EarlyStepper"), NodePath("../PartlyTrainedStepper")])

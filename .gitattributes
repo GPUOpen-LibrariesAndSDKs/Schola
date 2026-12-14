@@ -1,2 +1,20 @@
 Source/ThirdParty/gRPC/**/*.lib filter=lfs diff=lfs merge=lfs -text
 Source/ThirdParty/gRPC/**/*.a filter=lfs diff=lfs merge=lfs -text
+Godot/vendor/grpc/*.zip filter=lfs diff=lfs merge=lfs -text
+Godot/vendor/onnxruntime/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+Godot/examples/race_track/policies/*.onnx filter=lfs diff=lfs merge=lfs -text
+
+# Keep Godot C++ and formatting configuration consistent across platforms.
+Godot/**/*.cpp text eol=lf
+Godot/**/*.h text eol=lf
+Godot/**/*.hpp text eol=lf
+Godot/**/*.gd text eol=lf
+Godot/**/*.gdextension text eol=lf
+Godot/**/*.py text eol=lf
+Godot/**/*.json text eol=lf
+Godot/**/*.txt text eol=lf
+Godot/SConstruct text eol=lf
+Godot/project.godot text eol=lf
+Godot/.clang-format text eol=lf
+Godot/.editorconfig text eol=lf
+.github/workflows/*.yml text eol=lf

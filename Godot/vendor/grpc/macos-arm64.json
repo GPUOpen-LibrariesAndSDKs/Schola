@@ -1,0 +1,12 @@
+{
+  "file": "macos-arm64.zip",
+  "sha256": "dc477b492ccf9808304f82113768582e4809eea79e12ece547a91cc70fe432d2",
+  "configuration_key": "14c269ec7a39cf08",
+  "stamp": {
+    "grpc_tag": "v1.80.0",
+    "grpc_commit": "f5e2d6e856176c2f6b7691032adfefe21e5f64c1",
+    "protobuf_version": "31.1",
+    "platform": "macos",
+    "arch": "arm64"
+  }
+}

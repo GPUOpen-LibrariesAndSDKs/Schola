@@ -46,6 +46,14 @@ class TestGetUnrealPlatform:
 class TestUBTCommand:
     """Tests for UBTCommand dataclass"""
 
+    @pytest.fixture(autouse=True)
+    def unreal_host(self):
+        # UBTCommand resolves the host platform when it is created. These tests
+        # check argument building, so run them as a supported (Linux) host on
+        # macOS too; TestGetUnrealPlatform covers the host detection itself.
+        with patch("platform.system", return_value="Linux"):
+            yield
+
     def test_basic_initialization(self):
         """Test basic UBTCommand initialization"""
         cmd = UBTCommand(
@@ -308,3 +316,31 @@ class TestGetEditorExecutablePath:
         assert "UnrealEditor-Cmd" in str(editor_path)
         assert "Linux" in str(editor_path)
         assert not str(editor_path).endswith(".exe")
+
+
+class TestImportOnUnsupportedHost:
+    """Tests that the module loads on hosts Unreal builds do not support"""
+
+    def test_module_imports_on_macos(self) -> None:
+        """Test that importing ubt on macOS does not raise"""
+        import importlib
+
+        import schola.core.utils.ubt as ubt
+
+        try:
+            with patch("platform.system", return_value="Darwin"):
+                reloaded = importlib.reload(ubt)
+                with pytest.raises(ValueError, match="Unsupported platform"):
+                    _ = reloaded.UBTCommand(
+                        ubt_path="/path/to/ubt",
+                        project_file="/path/to/project.uproject",
+                    )
+                command = reloaded.UBTCommand(
+                    ubt_path="/path/to/ubt",
+                    project_file="/path/to/project.uproject",
+                    target_platform="Linux",
+                )
+                assert "-platform=Linux" in command.build_args()
+        finally:
+            # Restore the module for later tests even if an assertion failed.
+            importlib.reload(ubt)

@@ -7,6 +7,7 @@
 *.slo
 *.lo
 *.o
+*.os
 *.obj
 
 # Precompiled Headers
@@ -88,6 +89,8 @@ documentation/*.bkp
 #ONNX files
 *.onnx
 !/basic_test_model.onnx
+!/Godot/src/Schola.Onnx/
+!/Godot/src/Schola.Onnx/.gitkeep
 
 # Don't ignore Bundled third party dependencies
 !/Source/ThirdParty/**/*.lib
@@ -100,6 +103,13 @@ documentation/*.bkp
 # Build python libraries
 *.egg-info/
 *.egg
+
+# Python virtual environments
+.venv/
+venv/
+
+# macOS
+**/.DS_Store
 
 #Training checkpoints and logs
 **/ckpt/*
@@ -138,3 +148,18 @@ coverage_html_report/*
 
 # ignore log files from pytest or OpenCPPCoverage
 *.log
+
+# ignore .idea
+.idea
+
+# Godot and SCons generated files
+**/.godot/
+/Godot/build/
+/Godot/addons/**/bin/
+/Godot/addons/gdUnit4/
+/Godot/.sconsign.dblite
+/Godot/*.dblite
+/Godot/compile_commands.json
+/Godot/generated/
+/Godot/reports/
+/Godot/thirdparty/

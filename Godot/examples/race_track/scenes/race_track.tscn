@@ -1,0 +1,87 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://examples/race_track/scripts/track.gd" id="1_track"]
+
+[sub_resource type="Curve3D" id="Curve3D_amd_track"]
+_data = {
+"points": PackedVector3Array(-34.11, 0, 0, 34.11, 0, 0, 0, 0, 0, -23.1904, 0, -4.7853, 23.1904, 0, 4.7853, 102.33, 0, 0, -1.215, 0, -21.6298, 1.215, 0, 21.6298, 139.14, 0, 28.71, -0, 0, -16, 0, 0, 16, 139.14, 6, 77.445, 0.8253, 0, -23.2946, -0.8253, 0, 23.2946, 139.14, 0, 126.18, 12.69, 0, 0.18, -12.69, 0, -0.18, 101.07, 4, 168.48, 12.69, 0, 0.18, -12.69, 0, -0.18, 46.62, 4, 167.58, 0.1503, 0, 11.2797, -0.1503, 0, -11.2797, 16.1586, 4, 140.183, -16.5303, 0, 0.4203, 16.5303, 0, -0.4203, 48.222, 4, 111.42, -19.35, 0, -0.0603, 19.35, 0, 0.0603, 81.18, 4, 121.32, 0.3897, 0.7, 12.06, -0.3897, -0.7, -12.06, 110.43, 2, 91.17, 16.1703, 0, -0.2997, -16.1703, 0, 0.2997, 81.81, 0, 59.4, 16.1703, 0, -0.2997, -16.1703, 0, 0.2997, 34.11, 0, 59.4, 5.9103, 0, -7.02, -5.9103, 0, 7.02, 3.33, 0, 66.78, -2.9097, 0, -7.02, 2.9097, 0, 7.02, -0.72, 0, 100.35, 12.0303, 0, 0.18, -12.0303, 0, -0.18, -23.49, 0, 122.58, 0.1503, 0, 11.88, -0.1503, 0, -11.88, -45.99, 0, 102.87, -0, 0, 12, 0, 0, -12, -45.99, 3, 70.245, -0.27, 0, 11.88, 0.27, 0, -11.88, -45.99, 0, 37.62, -9.09, 0, 7.1397, 9.09, 0, -7.1397, -33.66, 0, 7.47, -14.4297, 0, 0, 14.4297, 0, 0, 0, 0, 0),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 21
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
+albedo_color = Color(0.25, 0.45, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+material = SubResource("StandardMaterial3D_grass")
+size = Vector3(260, 1, 240)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(260, 1, 240)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_asphalt"]
+albedo_color = Color(0.2, 0.2, 0.22, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_embankment"]
+albedo_color = Color(0.36, 0.42, 0.24, 1)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_blue"]
+sky_top_color = Color(0.16, 0.42, 0.85, 1)
+sky_horizon_color = Color(0.55, 0.78, 0.97, 1)
+ground_bottom_color = Color(0.3, 0.58, 0.9, 1)
+ground_horizon_color = Color(0.55, 0.78, 0.97, 1)
+sun_angle_max = 0.0
+
+[sub_resource type="Sky" id="Sky_blue"]
+sky_material = SubResource("ProceduralSkyMaterial_blue")
+
+[sub_resource type="Environment" id="Environment_blue"]
+background_mode = 2
+sky = SubResource("Sky_blue")
+ambient_light_source = 1
+reflected_light_source = 1
+
+[node name="RaceTrack" type="Node3D"]
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_blue")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 50, 0)
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.8, -0.5, 83.7)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("BoxMesh_ground")
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="Track" type="Path3D" parent="." groups=["race_track"]]
+curve = SubResource("Curve3D_amd_track")
+script = ExtResource("1_track")
+obstacles = PackedVector2Array(325, 2.5, 350, -2.5, 475, 0, 685, 2.5, 788, -2.5)
+jumps = PackedFloat32Array(196, 600)
+
+[node name="Road" type="CSGPolygon3D" parent="Track"]
+polygon = PackedVector2Array(-5, 0, -5, 0.02, 5, 0.02, 5, 0)
+mode = 2
+path_node = NodePath("..")
+path_interval_type = 0
+path_interval = 1.0
+path_rotation = 1
+path_joined = true
+use_collision = true
+material = SubResource("StandardMaterial3D_asphalt")
+
+[node name="Embankment" type="CSGPolygon3D" parent="Track"]
+polygon = PackedVector2Array(-6, -0.01, 6, -0.01, 14, -8, -14, -8)
+mode = 2
+path_node = NodePath("..")
+path_interval_type = 0
+path_interval = 1.0
+path_rotation = 1
+path_joined = true
+material = SubResource("StandardMaterial3D_embankment")

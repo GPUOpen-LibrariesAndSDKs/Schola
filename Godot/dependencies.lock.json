@@ -1,0 +1,68 @@
+{
+  "godot_cpp": {
+    "source": "git-submodule",
+    "path": "Godot/godot-cpp",
+    "tag": "10.0.0-stable",
+    "commit": "507ed9d840c01a3c5b2a39af8bb4000bfac30bf5",
+    "godot_api": "4.7",
+    "macos_deployment_target": "14.0",
+    "note": "macos_deployment_target is the oldest macOS the extensions load on. SConstruct passes it to godot-cpp and setup_grpc.py passes it to CMake, so gRPC's archives match the extension. ONNX Runtime 1.30 already requires macOS 14.0."
+  },
+  "catch2": {
+    "source": "git-submodule",
+    "path": "Godot/catch2",
+    "tag": "v3.8.1",
+    "commit": "2b60af89e23d28eefc081bc930831ee9d45ea58b"
+  },
+  "gdunit4": {
+    "source": "release-archive",
+    "version": "6.2.1",
+    "url": "https://github.com/godot-gdunit-labs/gdUnit4/archive/refs/tags/v6.2.1.zip",
+    "sha256": "ffb48847c46f386bf0c7a716fd68c6dace7d67730775cf7f748adce8ef3ed794",
+    "archive_path": "gdUnit4-6.2.1/addons/gdUnit4"
+  },
+  "grpc": {
+    "status": "awaiting-amd-approval",
+    "source": "repository-prebuilt",
+    "url": "https://github.com/grpc/grpc.git",
+    "tag": "v1.80.0",
+    "commit": "f5e2d6e856176c2f6b7691032adfefe21e5f64c1",
+    "install_path": "Godot/thirdparty/grpc",
+    "package_path": "Godot/vendor/grpc",
+    "note": "Godot-specific Windows/Linux x86_64 and macOS arm64 packages are committed with SHA-256 manifests, licenses, and build provenance. setup_grpc.py verifies and installs them offline; --from-source explicitly rebuilds them. Unreal's binaries are not reused."
+  },
+  "protobuf": {
+    "status": "awaiting-amd-approval",
+    "source": "grpc-submodule",
+    "version": "31.1",
+    "note": "The protobuf submodule pinned by the gRPC commit. protoc, grpc_cpp_plugin, and the libraries come from one build, so generated code always matches the runtime. The Python package requires protobuf>=6.31.1,<7, the runtime line for protoc 31.1."
+  },
+  "onnxruntime": {
+    "source": "repository-prebuilt",
+    "version": "1.30.0",
+    "archives": {
+      "linux-x86_64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-linux-x64-1.30.0.tgz",
+        "sha256": "a5ed5a3cac51fbb2e90da632ae43d19212faaa20e76484e62bcb7c23ddb3b3fd"
+      },
+      "windows-x86_64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-win-x64-1.30.0.zip",
+        "sha256": "c6ba983baf5681af108599675d2a89c2d145512d02de28aed0bff177cd0ba949"
+      },
+      "macos-arm64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-osx-arm64-1.30.0.tgz",
+        "sha256": "6ebb5062a934537c352937821f9fe9718e7de1a2db1122a93dd363ffd53a7012"
+      }
+    },
+    "package_path": "Godot/vendor/onnxruntime",
+    "note": "Offline packages repacked from the hash-pinned, Microsoft-author-signed and NuGet.org-repository-signed NuGet package. Historical GitHub archive URLs/hashes remain below for reference only. See vendor/onnxruntime/VERIFICATION.md.",
+    "source_package": {
+      "ecosystem": "nuget",
+      "id": "Microsoft.ML.OnnxRuntime",
+      "version": "1.30.0",
+      "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.30.0/microsoft.ml.onnxruntime.1.30.0.nupkg",
+      "sha256": "30df119bd9164eaa187666d93147448fdd4a9a1a3caf83f1505daf7af2d1c5d2",
+      "commit": "f2c39fe2f838cf35ce7da92824f5a5e3ee6e88a7"
+    }
+  }
+}

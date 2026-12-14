@@ -1,0 +1,20 @@
+[configuration]
+
+entry_symbol = "schola_library_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+
+linux.x86_64.debug = "./bin/linux/libschola.linux.template_debug.x86_64.so"
+linux.x86_64.release = "./bin/linux/libschola.linux.template_release.x86_64.so"
+windows.x86_64.debug = "./bin/windows/schola.windows.template_debug.x86_64.dll"
+windows.x86_64.release = "./bin/windows/schola.windows.template_release.x86_64.dll"
+macos.arm64.debug = "./bin/macos/libschola.macos.template_debug.arm64.dylib"
+macos.arm64.release = "./bin/macos/libschola.macos.template_release.arm64.dylib"
+
+[dependencies]
+
+windows.x86_64 = { "res://addons/schola/bin/windows/onnxruntime.dll": "" }
+linux.x86_64 = { "res://addons/schola/bin/linux/libonnxruntime.so.1": "" }
+macos = { "res://addons/schola/bin/macos/libonnxruntime.1.dylib": "Contents/Frameworks" }

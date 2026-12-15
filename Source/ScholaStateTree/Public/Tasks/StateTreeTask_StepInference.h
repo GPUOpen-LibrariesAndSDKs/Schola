@@ -15,7 +15,7 @@ class AStateTreeTrainingEnvironment;
  * @brief Unified State Tree Task for RL inference and training.
  *
  * Auto-detects mode based on whether AStateTreeTrainingEnvironment exists:
- * - **Inference**: Runs NNE policy each tick (Observe -> Think -> Act)
+ * - **Inference**: Runs an NNE or IREE policy each tick (Observe -> Think -> Act)
  * - **Training**: Registers with environment, which drives Observe/Act
  *
  * ## Blueprint Interface (override in subclass):
@@ -40,8 +40,8 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Schola|StateTree")
 	FString GetAgentId() const;
 
-	/** NNE policy for inference. Only used in inference mode. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Instanced, Category = "Reinforcement Learning", meta = (AllowedClasses = "/Script/ScholaNNE.NNEPolicy"))
+	/** NNE or IREE policy for inference. Only used in inference mode. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Instanced, Category = "Reinforcement Learning", meta = (AllowedClasses = "/Script/ScholaNNE.NNEPolicy,/Script/ScholaIREE.IREEPolicy"))
 	TObjectPtr<UObject> Policy;
 
 	/** Complete task after single inference step (inference mode only). */

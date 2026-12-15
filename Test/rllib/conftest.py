@@ -75,9 +75,14 @@ def make_pettingzoo_env():
 
             pygame.init()
             pygame.freetype.init()
-            from mpe2 import simple_spread_v3
 
-            return simple_spread_v3.parallel_env()
+            # Newer mpe2 releases bump simple_spread to v4; older ones only ship v3.
+            try:
+                from mpe2 import simple_spread_v4 as simple_spread
+            except ImportError:
+                from mpe2 import simple_spread_v3 as simple_spread
+
+            return simple_spread.parallel_env()
         elif env_name == "pursuit_v4":
             from pettingzoo.sisl import pursuit_v4
 

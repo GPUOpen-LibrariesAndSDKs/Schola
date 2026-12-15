@@ -2,6 +2,7 @@
 
 #include "PhysicsControlAgentComponent.h"
 #include "LogScholaPhysicsControl.h"
+#include "Misc/EngineVersionComparison.h"
 #include "PhysicsControlJointFrames.h"
 #include "PhysicsControlRecordAccess.h"
 
@@ -88,7 +89,11 @@ namespace
 		Multiplier.bEnableAngularExtraDampingMultiplier = false;
 		Multiplier.bEnableMaxTorqueMultiplier = false;
 		Multiplier.AngularStrengthMultiplier = Strength;
+#if UE_VERSION_OLDER_THAN(5, 7, 0)
+		Control.SetControlSparseMultiplier(Name, Multiplier, /*bEnableControl=*/false);
+#else
 		Control.SetControlSparseMultiplier(Name, Multiplier, /*bEnableControl=*/false, true, false);
+#endif
 	}
 
 	void AppendVector(const FVector& V, TArray<float>& Out)
@@ -487,7 +492,11 @@ void UPhysicsControlAgentComponent::ApplyTarget(const FPhysicsControlAgentJoint&
 	if (this->PhysicsControl->GetControlTarget(Joint.ControlName, Target))
 	{
 		Target.TargetOrientation = this->NormalizedTargetToBodyRotation(Joint, NormalizedTarget).Rotator();
+#if UE_VERSION_OLDER_THAN(5, 7, 0)
+		this->PhysicsControl->SetControlTarget(Joint.ControlName, Target, /*bEnableControl=*/false);
+#else
 		this->PhysicsControl->SetControlTarget(Joint.ControlName, Target, /*bEnableControl=*/false, true, false);
+#endif
 	}
 }
 

@@ -15,7 +15,7 @@ class AStateTreeTrainingEnvironment;
  * @brief Unified State Tree Evaluator for RL-driven branch selection.
  *
  * Auto-detects mode based on whether Policy is provided:
- * - **Inference**: Uses the provided NNE policy to select branches
+ * - **Inference**: Uses the provided NNE or IREE policy to select branches
  * - **Training**: Registers with environment, which provides branch selection
  *
  * ## Blueprint Interface (override in subclass):
@@ -44,7 +44,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Schola|StateTree")
 	FString GetAgentId() const;
 
-	/** NNE policy for inference. Only used in inference mode. */
+	/** NNE or IREE policy for inference. Only used in inference mode. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Instanced, Category = "Reinforcement Learning", meta = (AllowedClasses = "/Script/ScholaNNE.NNEPolicy,/Script/ScholaIREE.IREEPolicy"))
 	TObjectPtr<UObject> Policy;
 

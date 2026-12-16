@@ -15,6 +15,7 @@ public class ScholaInferenceUtils : ModuleRules
         PublicDependencyModuleNames.AddRange(new string[] {
             "Core",
             "CoreUObject",
+            "DeveloperSettings",
             "Engine",
             "Schola"
         });

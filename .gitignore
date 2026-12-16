@@ -18,6 +18,11 @@
 *.dylib
 *.dll
 
+# Unity Editor Grpc.Core plugins for GrpcTrainingServer (must be in the package)
+!Unity/com.amd.schola/Plugins/Grpc/**/*.dll
+!Unity/com.amd.schola/Plugins/Grpc/**/*.so
+!Unity/com.amd.schola/Plugins/Grpc/**/*.dylib
+
 # Fortran module files
 *.mod
 
@@ -87,6 +92,10 @@ documentation/*.bkp
 
 #ONNX files
 *.onnx
+!Unity/com.amd.schola/Tests/EditMode/Policies/TestModels/multi_discrete.onnx
+# Shipped US6 policy used by the ready-to-open inference sample.
+!Unity/com.amd.schola/Samples~/TrainingDemo/Models/reach_target.onnx
+!Unity/com.amd.schola/Samples~/TrainingDemo/Models/danger_zone.onnx
 !/basic_test_model.onnx
 
 # Don't ignore Bundled third party dependencies
@@ -144,3 +153,5 @@ coverage_html_report/*
 
 # ignore log files from pytest or OpenCPPCoverage
 *.log
+# Python virtual environment
+.venv/

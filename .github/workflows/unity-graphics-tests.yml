@@ -1,0 +1,58 @@
+# Render camera observations in both Built-in and URP with real graphics.
+name: Unity graphics tests
+
+on:
+  workflow_call:
+    secrets:
+      UNITY_LICENSE:
+        required: true
+      UNITY_EMAIL:
+        required: true
+      UNITY_PASSWORD:
+        required: true
+
+jobs:
+  unity-graphics-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create graphics test project
+        run: |
+          mkdir -p GraphicsTestProject/{Assets,Packages,ProjectSettings}
+          cat > GraphicsTestProject/Packages/manifest.json <<'JSON'
+          {
+            "dependencies": {
+              "com.amd.schola": "file:../../Unity/com.amd.schola",
+              "com.unity.render-pipelines.universal": "17.3.0",
+              "com.unity.test-framework": "1.4.5",
+              "com.unity.modules.physics": "1.0.0",
+              "com.unity.modules.imgui": "1.0.0",
+              "com.unity.modules.jsonserialize": "1.0.0"
+            },
+            "testables": ["com.amd.schola"]
+          }
+          JSON
+          echo 'm_EditorVersion: 6000.3.24f1' > GraphicsTestProject/ProjectSettings/ProjectVersion.txt
+      - name: Run camera graphics tests
+        id: tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          cliVersion: v0.1.77
+          projectPath: GraphicsTestProject
+          unityVersion: 6000.3.24f1
+          testMode: editmode
+          customParameters: -testCategory Graphics -ScholaRequireGraphics -force-glcore
+          artifactsPath: artifacts/unity-graphics-tests
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Unity Camera Graphics Test Results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-graphics-test-results
+          path: ${{ steps.tests.outputs.artifactsPath || 'artifacts/unity-graphics-tests' }}

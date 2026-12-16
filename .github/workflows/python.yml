@@ -1,0 +1,41 @@
+# Python regression and visual PPO training coverage. Called by ci.yml.
+
+name: Python
+
+on:
+  workflow_call:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: Resources/python/pyproject.toml
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install CPU-only PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install Schola and test dependencies
+        run: >
+          python -m pip install
+          --group Resources/python/pyproject.toml:test
+          -e "./Resources/python[sb3,rllib]"
+          pyyaml
+          "cyclopts<5"
+      - name: Run Python regression tests
+        run: >
+          python -m pytest Test/core Test/scripts Test/sb3
+          --import-mode=importlib -n 0 --timeout=180
+          --ignore=Test/core/test_ubt.py
+          --ignore=Test/sb3/test_async_env.py
+          --ignore=Test/sb3/test_env.py
+      - name: Test Unity training adapter
+        run: >
+          python -m pytest Test/unity --confcutdir=Test/unity
+          --import-mode=importlib -n 0 --timeout=180
+

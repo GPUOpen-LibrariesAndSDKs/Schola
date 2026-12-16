@@ -186,7 +186,11 @@ def main(args: RllibScriptSettings) -> "ray.tune.ExperimentAnalysis":
     from schola.scripts.common.settings import ExportFormat
     from ray.rllib.policy.policy import Policy
     from ray.rllib.core.rl_module.rl_module import RLModuleSpec, RLModule
-    from schola.rllib.connectors import schola_env_to_module_flatten_connector
+    from schola.rllib.connectors import (
+        schola_env_to_module_flatten_connector,
+        schola_env_to_module_image_connector,
+    )
+    from schola.rllib.models import ScholaPPOCatalog, IMAGE_ENCODER_VERSION
     from schola.rllib.env_runner import ScholaEnvRunner
     from schola.rllib.policy_mapping import (
         ENV_CONFIG_POLICY_MAPPING_RECORD_KEY,
@@ -277,7 +281,11 @@ def main(args: RllibScriptSettings) -> "ray.tune.ExperimentAnalysis":
         .env_runners(
             env_runner_cls=ScholaEnvRunner,
             num_env_runners=num_env_runners,
-            env_to_module_connector=schola_env_to_module_flatten_connector,
+            env_to_module_connector=(
+                schola_env_to_module_image_connector
+                if isinstance(algorithm_config, PPOConfig)
+                else schola_env_to_module_flatten_connector
+            ),
         )
         .multi_agent(
             policies=policies,
@@ -299,7 +307,13 @@ def main(args: RllibScriptSettings) -> "ray.tune.ExperimentAnalysis":
             num_cpus_per_learner=args.resource_settings.num_cpus_per_learner,
         )
         .rl_module(
+            rl_module_spec=(
+                RLModuleSpec(catalog_class=ScholaPPOCatalog)
+                if isinstance(algorithm_config, PPOConfig)
+                else None
+            ),
             model_config={
+                IMAGE_ENCODER_VERSION: 1,
                 "fcnet_hiddens": args.network_architecture_settings.fcnet_hiddens,
                 "fcnet_activation": activation_fn,
                 "use_lstm": args.network_architecture_settings.use_lstm,

@@ -574,6 +574,11 @@ class ScholaRLModule(ScholaModel):
             module_inputs["state_in"] = state_from_args.chain(internal_state).to_dict()
 
             # flatten the observation inputs keeping the batch and sequence dimensions
+        elif (
+            isinstance(self.rl_module.observation_space, gym.spaces.Dict)
+            and self.rl_module.model_config.get("schola_image_encoder_version") == 1
+        ):
+            module_inputs = {"obs": tensor_dict}
         else:
             module_inputs = {
                 "obs": _flatten_inputs_to_1d_tensor(

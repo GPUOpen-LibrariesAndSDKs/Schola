@@ -46,7 +46,16 @@ def _build_eval_config(
     """
     from ray.rllib.algorithms.ppo import PPOConfig
 
-    from schola.rllib.connectors import schola_env_to_module_flatten_connector
+    from schola.rllib.connectors import (
+        schola_env_to_module_flatten_connector,
+        schola_env_to_module_image_connector,
+    )
+    from schola.rllib.models import IMAGE_ENCODER_VERSION
+
+    image_path = any(
+        (module.model_config or {}).get(IMAGE_ENCODER_VERSION) == 1
+        for module in spec.rl_module_specs.values()
+    )
     from schola.rllib.env_runner import ScholaEnvRunner
 
     return (
@@ -60,7 +69,11 @@ def _build_eval_config(
         .env_runners(
             env_runner_cls=ScholaEnvRunner,
             num_env_runners=num_env_runners,
-            env_to_module_connector=schola_env_to_module_flatten_connector,
+            env_to_module_connector=(
+                schola_env_to_module_image_connector
+                if image_path
+                else schola_env_to_module_flatten_connector
+            ),
         )
         .multi_agent(
             policies=policies,

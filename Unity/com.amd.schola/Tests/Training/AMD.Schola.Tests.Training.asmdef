@@ -1,0 +1,21 @@
+{
+    "name": "AMD.Schola.Tests.Training",
+    "references": [
+        "AMD.Schola.Runtime",
+        "AMD.Schola.Training",
+        "AMD.Schola.Training.Grpc",
+        "AMD.Schola.Training.Generated",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Grpc.Core.dll",
+        "Grpc.Core.Api.dll",
+        "Google.Protobuf.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

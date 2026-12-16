@@ -7,6 +7,7 @@ Implementation of stable_baselines3.common.vec_env.VecEnv backed by a Schola Env
 from collections.abc import Mapping, Sequence
 import logging
 from collections import defaultdict
+from copy import deepcopy
 from typing import Any, SupportsFloat, TypeVar, cast
 
 import gymnasium as gym
@@ -35,6 +36,28 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 AgentObs = np.ndarray | NestedDict[str, np.ndarray] | tuple[np.ndarray, ...]
+
+
+def _same_reset_option(left: Any, right: Any) -> bool:
+    """Compare typed Python options, including nested containers and NumPy arrays."""
+    if type(left) is not type(right):
+        return False
+    if left is right:
+        return True
+    if isinstance(left, Mapping):
+        return left.keys() == right.keys() and all(
+            _same_reset_option(left[key], right[key]) for key in left
+        )
+    if isinstance(left, (list, tuple)):
+        return len(left) == len(right) and all(
+            _same_reset_option(a, b) for a, b in zip(left, right)
+        )
+    if isinstance(left, np.ndarray):
+        return left.dtype == right.dtype and np.array_equal(left, right)
+    try:
+        return bool(left == right)
+    except (TypeError, ValueError):
+        return False
 
 
 def _validate_definition(
@@ -123,6 +146,69 @@ class BaseVecEnv(Sb3VecEnv):
         self.agent_types = agent_types
         self.next_actions: dict[int, dict[str, Any]] | None = None
         super().__init__(id_manager.num_ids, obs_space, action_space)
+
+    def set_options(
+        self, options: list[dict[str, Any] | None] | dict[str, Any] | None = None
+    ) -> None:
+        """Validate and copy pending per-slot options without losing prior settings.
+
+        A dictionary is broadcast to every agent slot; ``None`` means no options,
+        both for the whole request and for individual list entries. Invalid list
+        lengths or entry types fail before modifying pending reset options.
+        """
+        if options is None:
+            options = {}
+        if isinstance(options, dict):
+            entries = [options] * self.num_envs
+        elif isinstance(options, list):
+            if len(options) != self.num_envs:
+                raise ValueError(
+                    f"Expected options list length {self.num_envs}, got {len(options)}."
+                )
+            entries = options
+        else:
+            raise TypeError("Options must be a dictionary, a list, or None.")
+        normalized = []
+        for slot, entry in enumerate(entries):
+            if entry is None:
+                normalized.append({})
+            elif isinstance(entry, dict):
+                normalized.append(entry)
+            else:
+                raise TypeError(
+                    f"Options for agent slot {slot} must be a dictionary or None."
+                )
+        self._options = deepcopy(normalized)
+
+    def _environment_reset_settings(
+        self,
+    ) -> tuple[list[int | None], list[dict[str, Any]]]:
+        """Collapse SB3 agent-slot settings to one entry per Schola environment.
+
+        A reset is shared by every agent in an environment. Its first flattened
+        agent slot supplies the seed; ``seed()`` still returns SB3's per-slot
+        seed list. All slots in that environment must specify matching Python
+        values and types. Serialization belongs to the protocol; forward the
+        original copied values unchanged. Validate all settings before resetting.
+        """
+        if len(self._options) != self.num_envs:
+            raise ValueError(
+                f"Expected options list length {self.num_envs}, got {len(self._options)}."
+            )
+        seeds = []
+        options = []
+        for env_id, agent_ids in enumerate(self.id_manager.ids):
+            first_slot = self.id_manager[env_id, agent_ids[0]]
+            shared_options = self._options[first_slot]
+            for agent_id in agent_ids[1:]:
+                slot_options = self._options[self.id_manager[env_id, agent_id]]
+                if not _same_reset_option(shared_options, slot_options):
+                    raise ValueError(
+                        f"Agents in environment {env_id} must use the same reset options."
+                    )
+            seeds.append(self._seeds[first_slot])
+            options.append(shared_options)
+        return seeds, options
 
     def _process_reset(
         self,
@@ -375,9 +461,8 @@ class VecEnv(BaseVecEnv):
         self.simulator.stop()
 
     def reset(self) -> VecEnvObs:
-        obs, nested_infos = self.protocol.send_reset_msg(
-            seeds=self._seeds, options=self._options
-        )
+        seeds, options = self._environment_reset_settings()
+        obs, nested_infos = self.protocol.send_reset_msg(seeds=seeds, options=options)
         self._reset_seeds()
         self._reset_options()
         return self._process_reset(cast(list[dict[str, VecEnvObs]], obs), nested_infos)

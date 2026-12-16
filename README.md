@@ -17,6 +17,61 @@
 
 The Schola project is an effort to build a toolkit/plugin for controlling Objects in Unreal with Reinforcement Learning. It provides tools to help the user create Environments, define Agents, connect to python based RL Frameworks (e.g. Gym, RLlib or Stable Baselines 3), and power NPCs with RL during games.
 
+## Schola for Unity
+
+Schola also supports Unity. The Unity package is in [`Unity/com.amd.schola`](Unity/com.amd.schola) and talks to the same Python package over the same gRPC protocol, so agents built in Unity train with the existing Stable-Baselines3 and RLlib scripts. Trained policies export to ONNX and run in Unity without Python.
+
+### Requirements
+
+| Component | Version |
+| --------- | ------- |
+| Unity | 6000.3 |
+| Unity Inference Engine (`com.unity.ai.inference`) | 2.6.1, installed automatically |
+| Python (training only) | 3.10-3.12 |
+
+### Installing the Unity package
+
+1. In Unity, open **Window → Package Management → Package Manager**.
+2. Click **+ → Install package from disk…** and select `Unity/com.amd.schola/package.json`.
+3. For training, install the Python package from the repository root:
+
+   ```
+   pip install -e "./Resources/python[sb3]"
+   ```
+
+   Use `[rllib]` for RLlib or `[all]` for both.
+
+### Samples
+
+The package includes a **Training Demo** sample. To import it, select **AMD Schola** in the Package Manager, open **Samples** and click **Import** next to **Training Demo**. It contains:
+
+| Scene | What it shows |
+| ----- | ------------- |
+| `ScholaInferenceDemo` | A trained model moving a cube to a target, with no Python running |
+| `ScholaTrainingDemo` | The same task, set up for training |
+| `ScholaDangerZoneTraining` | A harder task where the agent reaches a target while avoiding a danger zone |
+| `ScholaDangerZoneInference` | A trained model playing the Danger Zone task |
+
+See the [sample README](Unity/com.amd.schola/Samples~/TrainingDemo/README.md) for step-by-step instructions.
+
+### Training and inference
+
+Add a **gRPC Training Server** to a scene and either tick **Run Script On Play** and press Play, or press Play and run:
+
+```
+schola unity train --port 8000 --timesteps 10000 --checkpoint ckpt/unity_ppo --export-onnx
+```
+
+To run a trained model, load it with `SentisPolicy` and step your agents with it from your own script. The Training Demo sample includes `PolicyRunner`, a ready-made component that does this and can be used as a starting point.
+
+### Unity documentation
+
+- [Setup](Unity/com.amd.schola/Documentation~/setup.md)
+- [Training](Unity/com.amd.schola/Documentation~/training.md)
+- [Sensors and actuators](Unity/com.amd.schola/Documentation~/sensors-and-actuators.md)
+- [Danger Zone example](Unity/com.amd.schola/Documentation~/danger-zone.md)
+- [Architecture overview](Unity/com.amd.schola/Documentation~/architecture/architecture-overview-uml.md)
+
 ## Getting Started
 
 ### Install Unreal Engine

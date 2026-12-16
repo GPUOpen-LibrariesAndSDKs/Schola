@@ -109,7 +109,6 @@ def build_env_config(
     """
     from schola.core.protocols.protobuf.grpc_protocol import GrpcProtocol
     from schola.core.simulators.external_simulator import ExternalSimulator
-    from schola.core.simulators.unreal.executable_simulator import UnrealExecutable
 
     protocol_settings = environment_settings.protocol_settings
     primary_sim = (

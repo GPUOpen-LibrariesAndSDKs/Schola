@@ -1,0 +1,11 @@
+{
+    "name": "AMD.Schola.Runtime.Editor",
+    "rootNamespace": "AMD.Schola.Editor",
+    "references": [
+        "AMD.Schola.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

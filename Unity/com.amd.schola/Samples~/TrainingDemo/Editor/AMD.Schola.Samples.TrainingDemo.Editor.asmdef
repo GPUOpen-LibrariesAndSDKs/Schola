@@ -1,0 +1,14 @@
+{
+  "name": "AMD.Schola.Samples.TrainingDemo.Editor",
+  "references": [
+    "AMD.Schola.Runtime",
+    "AMD.Schola.Training",
+    "AMD.Schola.Training.Grpc",
+    "AMD.Schola.Samples.TrainingDemo",
+    "AMD.Schola.Inference",
+    "Unity.InferenceEngine"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

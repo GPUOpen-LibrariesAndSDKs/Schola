@@ -1,0 +1,11 @@
+{
+    "name": "AMD.Schola.Training.Editor",
+    "rootNamespace": "AMD.Schola.Training.Editor",
+    "references": [
+        "AMD.Schola.Runtime",
+        "AMD.Schola.Training",
+        "AMD.Schola.Training.Grpc"
+    ],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

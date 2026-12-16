@@ -1,0 +1,7 @@
+{
+    "name": "AMD.Schola.Training.Generated",
+    "rootNamespace": "Schola",
+    "references": [],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

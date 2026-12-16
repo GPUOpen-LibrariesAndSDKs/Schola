@@ -1,0 +1,26 @@
+{
+  "name": "com.amd.schola",
+  "version": "0.1.0",
+  "displayName": "AMD Schola",
+  "description": "Reinforcement learning for Unity. Define agents, train them with Schola's Python tools (Gymnasium, Stable-Baselines3, RLlib), and run trained ONNX policies in your game.",
+  "unity": "6000.3",
+  "keywords": [
+    "schola",
+    "reinforcement-learning",
+    "machine-learning",
+    "onnx",
+    "inference"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "com.unity.ai.inference": "2.6.1",
+    "com.unity.test-framework": "1.4.5"
+  },
+  "samples": [
+    {
+      "displayName": "Training Demo",
+      "description": "Train a cube to reach a target or avoid a danger zone with Schola Python PPO, then run exported ONNX policies. Includes training and inference scenes. See README.md in the imported sample.",
+      "path": "Samples~/TrainingDemo"
+    }
+  ]
+}

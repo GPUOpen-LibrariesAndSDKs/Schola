@@ -14,7 +14,6 @@ import sys
 import time
 from collections import defaultdict
 from concurrent.futures import Future
-from copy import deepcopy
 from threading import Thread
 from typing import Any, TypeVar, cast
 
@@ -55,7 +54,6 @@ def _merge_async_definitions(
     gym.Space,
     list[IdManager],
     list[int],
-    list[int],
 ]:
     """
     Merge per-protocol definitions into global env indices.
@@ -63,14 +61,13 @@ def _merge_async_definitions(
     Returns
     -------
     id_manager, agent_types, obs_space, action_space,
-    segment_id_managers, segment_flat_sizes, segment_env_bases
+    segment_id_managers, segment_env_bases
     """
     merged_ids: list[list[str]] = []
     merged_agent_types: list[dict[str, str]] = []
     merged_obs: dict[int, dict[str, gym.Space]] = {}
     merged_act: dict[int, dict[str, gym.Space]] = {}
     segment_id_managers: list[IdManager] = []
-    segment_flat_sizes: list[int] = []
     segment_env_bases: list[int] = []
     env_offset = 0
     for ids, agent_types, obs_defns, action_defns in results:
@@ -83,7 +80,6 @@ def _merge_async_definitions(
             merged_act[env_offset + eid] = ad
         seg_im = IdManager(ids)
         segment_id_managers.append(seg_im)
-        segment_flat_sizes.append(seg_im.num_ids)
         env_offset += len(ids)
     id_manager = IdManager(merged_ids)
     obs_space, action_space = _validate_definition(id_manager, merged_obs, merged_act)
@@ -93,7 +89,6 @@ def _merge_async_definitions(
         obs_space,
         action_space,
         segment_id_managers,
-        segment_flat_sizes,
         segment_env_bases,
     )
 
@@ -217,7 +212,6 @@ class AsyncVecEnv(BaseVecEnv):
         self._thread: Thread | None = None
         self._step_future: Future[Any] | None = None
         self._segment_id_managers: list[IdManager] = []
-        self._segment_flat_sizes: list[int] = []
         self._segment_env_bases: list[int] = []
 
         def _run_loop() -> None:
@@ -248,7 +242,6 @@ class AsyncVecEnv(BaseVecEnv):
             obs_space,
             action_space,
             self._segment_id_managers,
-            self._segment_flat_sizes,
             self._segment_env_bases,
         ) = _merge_async_definitions(list(no_exceptions_raw))
 
@@ -305,34 +298,23 @@ class AsyncVecEnv(BaseVecEnv):
         for sim in self.simulators:
             sim.stop()
 
-    def set_options(
-        self, options: list[dict[str, Any]] | dict[str, Any] | None = None
-    ) -> None:
-        if options is None:
-            options = {}
-        if isinstance(options, dict):
-            self._options = deepcopy([options] * self.num_envs)
-            return
-        if len(options) != self.num_envs:
-            raise ValueError(
-                f"Expected options list length {self.num_envs}, got {len(options)}."
-            )
-        self._options = deepcopy(options)
-
     def reset(self) -> VecEnvObs:
+        seeds, options = self._environment_reset_settings()
+
         async def _do_reset() -> (
             tuple[list[dict[str, Any]], list[dict[str, dict[str, str]]]]
         ):
             obs_all: list[Any] = []
             info_all: list[Any] = []
             off = 0
-            for proto, nflat in zip(self.protocols, self._segment_flat_sizes):
-                seeds = self._seeds[off : off + nflat] if self._seeds else None
-                opts = self._options[off : off + nflat] if self._options else None
-                o, inf = await proto.send_reset_msg(seeds=seeds, options=opts)
+            for proto, ids in zip(self.protocols, self._segment_id_managers):
+                count = ids.num_envs
+                o, inf = await proto.send_reset_msg(
+                    seeds=seeds[off : off + count], options=options[off : off + count]
+                )
                 obs_all.extend(o)
                 info_all.extend(inf)
-                off += nflat
+                off += count
             return obs_all, info_all
 
         obs, nested_infos = self._run(_do_reset())

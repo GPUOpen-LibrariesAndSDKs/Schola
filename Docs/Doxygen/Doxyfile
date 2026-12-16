@@ -973,7 +973,8 @@ INPUT                  = ../../Source/Schola \
                          ../../Source/ScholaImitation \
                          ../../Source/ScholaInteractors \
                          ../../Source/ScholaEditor \
-                         ../../Source/ScholaInferenceUtils
+                         ../../Source/ScholaInferenceUtils \
+                         ../../Plugins/ScholaMass/Source/ScholaMass/Public
 
 # This tag can be used to specify the character encoding of the source files
 # that Doxygen parses. Internally Doxygen uses the UTF-8 encoding. Doxygen uses
@@ -1106,7 +1107,7 @@ EXCLUDE_PATTERNS       = *.cs \
 # wildcard * is used, a substring. Examples: ANamespace, AClass,
 # ANamespace::AClass, ANamespace::*Test
 
-EXCLUDE_SYMBOLS        =
+EXCLUDE_SYMBOLS        = FNPCBackgroundSchedulerImpl*
 
 # The EXAMPLE_PATH tag can be used to specify one or more files or directories
 # that contain example code fragments that are included (see the \include
